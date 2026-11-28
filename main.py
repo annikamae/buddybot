@@ -7,6 +7,7 @@ import re
 import socket
 import sqlite3
 import ssl
+import time
 from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from ollama import ResponseError as OllamaResponseError
 from openai import OpenAIError
 
+from buddy_agent import generate_task_patch, get_contribution_tasks
 from buddy_attachments import MAX_CODE_CHARS, SUPPORTED_UPLOAD_TYPES, process_uploads
 from buddy_contributor import (
     MAX_TASK_CHARS,
@@ -37,9 +39,13 @@ from buddy_contributor import (
     create_workspace as create_contribution_workspace,
 )
 from buddy_github import fetch_github_repository
-from buddy_models import OPENAI_MODEL_NAMES, create_chat_model, discover_ollama_models
+from buddy_models import (
+    OPENAI_MODEL_NAMES,
+    create_chat_model,
+    discover_freellm_models,
+    discover_ollama_models,
+)
 from buddy_storage import ConversationStore
-from buddy_agent import get_contribution_tasks, generate_task_patch
 
 # ---------- Settings ----------
 BASE_DIR = Path(__file__).resolve().parent
@@ -99,6 +105,21 @@ SECURITY_HEADERS = [
 @st.cache_resource(show_spinner="Loading security references...")
 def load_vector_store():
     try:
+        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        store = Chroma(
+            collection_name=COLLECTION_NAME,
+            embedding_function=embeddings,
+            persist_directory=str(CHROMA_DIR),
+        )
+        # Reuse a previously built index instead of re-embedding everything.
+        try:
+            existing = store._collection.count()
+        except Exception:
+            existing = 0
+        if existing > 0:
+            st.caption(f"✅ Using cached security references (last built: {st.session_state.get('ref_index_build_time', 'unknown')})")
+            return store, existing
+
         source_documents = [
             Document(
                 page_content=path.read_text(encoding="utf-8", errors="ignore"),
@@ -112,14 +133,10 @@ def load_vector_store():
 
         splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
         chunks = splitter.split_documents(source_documents)
-        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-        store = Chroma(
-            collection_name=COLLECTION_NAME,
-            embedding_function=embeddings,
-            persist_directory=str(CHROMA_DIR),
-        )
         ids = [f"{c.metadata['source']}:{i}" for i, c in enumerate(chunks)]
         store.add_documents(chunks, ids=ids)
+        st.caption("🔄 Building security references...")
+        st.session_state.ref_index_build_time = time.time()
         return store, len(chunks)
     except (ConnectionError, OSError) as error:
         st.warning(f"Could not load vector store: {error}. Falling back to empty store.")
@@ -128,11 +145,23 @@ def load_vector_store():
 
 @st.cache_resource
 def get_llm(provider: str, model_name: str, allow_cloud: bool):
-    return create_chat_model(
-        provider,
-        model_name,
-        allow_cloud=allow_cloud,
-    )
+    if provider == "ollama":
+        return create_chat_model(
+            provider=provider,
+            model_name=model_name,
+        )
+    if provider == "openai":
+        return create_chat_model(
+            provider=provider,
+            model_name=model_name,
+            allow_cloud=allow_cloud,
+        )
+    if provider == "freellmapi":
+        return create_chat_model(
+            provider=provider,
+            model_name=model_name,
+        )
+    raise ValueError(f"Unsupported provider: {provider}")
 
 
 @st.cache_data(ttl=30)
@@ -756,6 +785,7 @@ with st.sidebar:
     with st.container(border=True):
         st.markdown("### :material/smart_toy: Model")
         api_key_available = bool(os.environ.get("OPENAI_API_KEY"))
+        freellm_key_available = bool(os.environ.get("FREELLM_API_KEY"))
         allow_cloud = st.checkbox(
             "Allow OpenAI cloud requests",
             value=False,
@@ -777,11 +807,16 @@ with st.sidebar:
                 provider_options = ["ollama"]
         else:
             provider_options = ["ollama"]
-            st.caption("Local Ollama is selected; inference stays on this computer.")
+            if freellm_key_available:
+                provider_options.append("freellmapi")
+                st.caption("FreeLLMAPI gateway detected on localhost:31415/v1")
+            else:
+                st.caption("Local Ollama is selected; inference stays on this computer.")
 
         provider_labels = {
             "ollama": "Local Ollama",
             "openai": "OpenAI (cloud)",
+            "freellmapi": "FreeLLMAPI (local gateway)",
         }
         selected_provider = active_chat["provider"]
         if selected_provider not in provider_options:
@@ -880,16 +915,38 @@ with st.sidebar:
                 model_name = ""
                 vision_model = ""
         else:
-            model_name = st.selectbox(
-                "OpenAI model",
-                options=list(OPENAI_MODEL_NAMES),
-                index=(
-                    OPENAI_MODEL_NAMES.index(active_chat["model"])
-                    if active_chat["model"] in OPENAI_MODEL_NAMES
-                    else 0
-                ),
-                key=f"openai_model_{active_chat_id}",
-            )
+            # Determine model options based on provider
+            if active_chat["provider"] == "freellmapi":
+                # Discover models from FreeLLMAPI
+                try:
+                    freellm_api_key = os.environ.get("FREELLM_API_KEY", "")
+                    available_models = discover_freellm_models(
+                        api_key=freellm_api_key
+                    )
+                except Exception:
+                    available_models = []
+                model_options = available_models if available_models else list(OPENAI_MODEL_NAMES)
+                model_name = st.selectbox(
+                    "FreeLLMAPI model",
+                    options=model_options,
+                    index=(
+                        model_options.index(active_chat["model"])
+                        if active_chat["model"] in model_options
+                        else 0
+                    ),
+                    key=f"freellm_model_{active_chat_id}",
+                )
+            else:
+                model_name = st.selectbox(
+                    "OpenAI model",
+                    options=list(OPENAI_MODEL_NAMES),
+                    index=(
+                        OPENAI_MODEL_NAMES.index(active_chat["model"])
+                        if active_chat["model"] in OPENAI_MODEL_NAMES
+                        else 0
+                    ),
+                    key=f"openai_model_{active_chat_id}",
+                )
             vision_model = model_name
             if model_name != active_chat["model"]:
                 conversation_store.update_conversation(
@@ -1378,17 +1435,61 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
             OpenAIError,
             OllamaResponseError,
         ) as error:
-            message = (
-                "Buddy could not complete this response. Details: "
-                f"{type(error).__name__}: {error}"
-            )
+            detail = str(error)
+            if provider == "freellmapi" and "503" in detail:
+                message = (
+                    "The FreeLLMAPI gateway is running but has no usable upstream "
+                    "model right now (503). Its free provider keys are missing, "
+                    "exhausted, or rate-limited. Add provider API keys in the "
+                    "FreeLLMAPI dashboard, wait for rate limits to reset (typically "
+                    "~1-2h), or switch to Local Ollama in the sidebar."
+                )
+            elif provider == "freellmapi" and any(
+                marker in detail
+                for marker in ("401", "403", "Invalid API key", "authentication")
+            ):
+                message = (
+                    "The FreeLLMAPI gateway rejected Buddy's key. Check that "
+                    "`FREELLM_API_KEY` matches the key shown in the gateway, then "
+                    "restart Buddy."
+                )
+            elif provider == "freellmapi" and any(
+                marker in detail
+                for marker in ("Connection", "connect", "refused", "timed out")
+            ):
+                message = (
+                    "Buddy could not reach the FreeLLMAPI gateway. Confirm it is "
+                    "running at the configured FREELLM_URL (default "
+                    "http://localhost:31415/v1), then retry."
+                )
+            elif provider == "openai" and any(
+                marker in detail
+                for marker in (
+                    "No candidate model",
+                    "no key configured",
+                    "exhausted",
+                    "api key",
+                    "API key",
+                )
+            ):
+                message = (
+                    "OpenAI cloud returned a model/key error. Set OPENAI_API_KEY to a "
+                    "valid key in the process environment and restart Buddy, or "
+                    "switch to Local Ollama or the FreeLLMAPI gateway."
+                )
+            else:
+                message = (
+                    "Buddy could not complete this response. Details: "
+                    f"{type(error).__name__}: {detail}"
+                )
+
             if any(item.get("images") for item in messages[-MAX_HISTORY:]):
                 message += (
                     f" Image messages require the vision model; install it with "
                     f"`ollama pull {vision_model or VISION_MODEL_NAME}`."
                 )
             elif provider == "ollama" and (
-                "ollama" in str(error).lower() or "model" in str(error).lower()
+                "ollama" in detail.lower() or "model" in detail.lower()
             ):
                 message += (
                     f" Check that Ollama is running and the local model `{model_name}` "

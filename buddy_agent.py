@@ -2,6 +2,7 @@
 
 from buddy_contributor import ContributorError
 
+
 def get_contribution_tasks():
     """Return supported automated contribution tasks."""
     return {

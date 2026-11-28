@@ -6,10 +6,11 @@ images with a local vision model, or request a read-only sample review of a
 public GitHub repository.
 
 Buddy is a Streamlit app. Text chat and analysis use Ollama models running on
-your computer by default. Attachments are processed in the app process and go
-only to the selected model provider. OpenAI cloud models are optional and
-require an explicit opt-in. Public repository files are retrieved from GitHub’s
-public API only when you request a review.
+your computer by default. A local [FreeLLMAPI](http://localhost:31415/v1)
+gateway is supported as an alternative local provider, and OpenAI cloud models
+are optional and require an explicit opt-in. Attachments are processed in the
+app process and go only to the selected model provider. Public repository files
+are retrieved from GitHub’s public API only when you request a review.
 
 ## What Buddy can do
 
@@ -52,10 +53,25 @@ by default.
 
 - Windows, macOS, or Linux
 - Python 3.10 or newer
-- [Ollama](https://ollama.com/) installed and running
+- [Ollama](https://ollama.com/) installed and running (default provider)
 - A text model installed in Ollama (the default is `llama3.2:latest`)
 - `llava:latest` in Ollama if you want image analysis
 - [GitHub CLI](https://cli.github.com/) if you want Buddy to prepare contributions or pull requests
+
+### Optional: FreeLLMAPI local gateway
+
+Buddy can use a [FreeLLMAPI](http://localhost:31415) gateway as an alternative
+local provider. To enable it:
+
+1. Start the FreeLLMAPI gateway on `http://localhost:31415`.
+2. Set `FREELLM_API_KEY` in the process environment (Windows user environment
+   variable, then open a new terminal) with the key issued by your gateway.
+3. Restart Buddy. The **Model provider** selector in the sidebar will list
+   **FreeLLMAPI (local gateway)** alongside **Local Ollama**, and Buddy will
+   fetch the available model IDs from `/v1/models` for you to choose from.
+
+Buddy never reads `keys.env` or `.env` files; the gateway key is read from the
+process environment only. Do not commit the key to this repository.
 
 ## Install and run on Windows
 
@@ -88,7 +104,7 @@ docker build -t buddybot .
 docker run -p 8501:8501 buddybot
 ```
 
-*Note:* If using local Ollama on your host machine while running Buddy inside Docker, ensure Buddy can reach your host's Ollama instance (e.g., using `host.docker.internal:11434` or by mapping network settings).
+*Note:* If using local Ollama on your host machine while running Buddy inside Docker, ensure Buddy can reach your host's Ollama instance (e.g., using `host.docker.internal:11434` or by mapping network settings). The same applies to a FreeLLMAPI gateway running on the host: point `FREELLM_URL` at `http://host.docker.internal:31415/v1` and set `FREELLM_API_KEY` in the container environment.
 
 ## Using Buddy
 
@@ -165,8 +181,9 @@ Buddy can access only repositories that account can access, and can publish
 only where that account has write permission. Keep the GitHub CLI account's
 permissions as narrow as practical. When OpenAI cloud is selected,
 the requested change and bounded repository samples are sent to OpenAI; with
-local Ollama selected, they remain on this computer. The local checkout and
-generated patches remain on disk even after closing the conversation.
+local Ollama or the FreeLLMAPI gateway selected, they remain on this computer.
+The local checkout and generated patches remain on disk even after closing the
+conversation.
 
 ### Website header checks
 
@@ -191,11 +208,13 @@ load, direct chat and reviews remain available.
 - `keys.env`, `.env` files, virtual environments, local databases, and generated
   indexes are excluded by `.gitignore`. Buddy does not load `.env` or
   `keys.env`; cloud credentials are read from the process environment only.
-- Local Ollama is the default. OpenAI models are offered only when
-  `OPENAI_API_KEY` is present in the process environment and **Allow OpenAI
-  cloud requests** is explicitly enabled. Cloud mode sends prompts, code,
-  repository samples, and attachments to OpenAI. Uncheck the option to return
-  to local inference. Do not enable cloud use for sensitive content.
+- Local Ollama is the default. A local FreeLLMAPI gateway is offered when
+  `FREELLM_API_KEY` is present in the process environment. OpenAI models are
+  offered only when `OPENAI_API_KEY` is present in the process environment and
+  **Allow OpenAI cloud requests** is explicitly enabled. Cloud mode sends
+  prompts, code, repository samples, and attachments to OpenAI. Uncheck the
+  option to return to local inference. Do not enable cloud use for sensitive
+  content.
 - Buddy is a single-user local app without authentication. Keep the server
   bound to `127.0.0.1`; Buddy refuses non-loopback Streamlit server addresses.
   The local database and image attachments are not encrypted.
@@ -239,6 +258,8 @@ load, direct chat and reviews remain available.
 | Attachment is rejected | Check its file type and the size limits above |
 | Reference library fails | Use **Rebuild reference library**; chat/review can still run without it |
 | OpenAI is unavailable | Set `OPENAI_API_KEY` in the process environment, restart Buddy, and enable cloud requests |
+| FreeLLMAPI is not listed | Set `FREELLM_API_KEY` in the process environment, confirm the gateway is reachable at `http://localhost:31415/v1`, and restart Buddy |
+| FreeLLMAPI model list is empty | Check the gateway logs; Buddy falls back to the standard OpenAI model names if `/v1/models` cannot be reached |
 
 ## Development checks
 
@@ -259,5 +280,5 @@ GitHub Actions runs the same tests and lint checks on pushes and pull requests.
 - `requirements.txt` — Python dependencies
 - `knowledge_base/` — optional local security-reference documents
 - `buddy_agent.py` — predefined agentic contribution tasks (e.g., standard security policies, dependabot configurations)
-- `buddy_attachments.py`, `buddy_contributor.py`, `buddy_github.py`, `buddy_models.py`, `buddy_storage.py` — bounded input handling, review-first GitHub contribution workflow, model selection, and local persistence
+- `buddy_attachments.py`, `buddy_contributor.py`, `buddy_github.py`, `buddy_models.py`, `buddy_storage.py` — bounded input handling, review-first GitHub contribution workflow, model selection (Ollama, FreeLLMAPI gateway, or OpenAI), and local persistence
 - `tests/` — automated unit tests

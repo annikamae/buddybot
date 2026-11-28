@@ -1,6 +1,8 @@
 import pytest
-from buddy_contributor import ContributorError
+
 from buddy_agent import generate_task_patch
+from buddy_contributor import ContributorError
+
 
 def test_generate_task_patch_security_policy():
     patch = generate_task_patch("security-policy", [])
