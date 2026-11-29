@@ -738,7 +738,13 @@ if "active_chat_id" not in st.session_state or not any(
 
 # ---------- Sidebar ----------
 with st.sidebar:
-    st.markdown("## 🛡️ Buddy")
+    st.markdown(
+        f'<h2 style="display:flex;align-items:center;gap:.5rem;">'
+        f'<img src="data:image/svg+xml;base64,{base64.b64encode(AVATAR_PATH.read_bytes()).decode()}" '
+        f'alt="Buddy avatar" style="width:2rem;height:2rem;border-radius:50%;object-fit:cover;" />'
+        f'Buddy</h2>',
+        unsafe_allow_html=True,
+    )
     st.caption("Your friendly local security sidekick")
 
     # ─── Conversations ───
