@@ -694,7 +694,7 @@ st.markdown(
     [data-testid="stChatInput"] {
         position: fixed;
         bottom: 0;
-        left: 240px; /* matches default sidebar width */
+        left: 280px; /* matches default sidebar width */
         right: 0;
         z-index: 100;
         background: var(--buddy-panel);
@@ -707,7 +707,7 @@ st.markdown(
         height: 100vh;
         overflow-y: auto;
         padding-bottom: 4rem;
-        margin-left: 240px; /* matches default sidebar width */
+        margin-left: 280px; /* matches default sidebar width */
     }
     </style>
     """,
@@ -858,9 +858,10 @@ with st.sidebar:
                 local_models = list_local_models()
             except (httpx.HTTPError, OllamaResponseError, OSError, ValueError) as error:
                 local_models = []
-                st.error(
-                    "Could not read the local Ollama model list. Check that Ollama is "
-                    f"running. Details: {type(error).__name__}: {error}"
+                st.caption(
+                    "Ollama not running: "
+                    f"{type(error).__name__}: {error}. "
+                    "Download at https://ollama.com/download"
                 )
             if local_models:
                 vision_models = [
