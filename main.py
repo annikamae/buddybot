@@ -690,6 +690,25 @@ st.markdown(
             transition: none !important;
         }
     }
+    /* Ensure chat input stays at bottom of main area and stretches horizontally */
+    [data-testid="stChatInput"] {
+        position: fixed;
+        bottom: 0;
+        left: 240px; /* matches default sidebar width */
+        right: 0;
+        z-index: 100;
+        background: var(--buddy-panel);
+        border-radius: 0 0 16px 16px;
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    /* Make chat messages scroll within their container */
+    [data-testid="stMain"] {
+        height: 100vh;
+        overflow-y: auto;
+        padding-bottom: 4rem;
+        margin-left: 240px; /* matches default sidebar width */
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1279,11 +1298,13 @@ st.html(
 )
 
 # ---------- Chat composer: text, code, images, and documents ----------
+# Position chat input at bottom of main area with fixed height
 chat_input = st.chat_input(
     "Message Buddy — paste code or attach images and files",
     accept_file="multiple",
     file_type=SUPPORTED_UPLOAD_TYPES,
     max_upload_size=8,
+    key="chat_input",
 )
 if chat_input:
     if isinstance(chat_input, str):
@@ -1407,16 +1428,18 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
             store, _ = load_vector_store()
             messages = conversation_store.list_messages(active_chat_id)
             context = get_context(messages[-1]["content"], store)
-            reply = st.write_stream(
-                stream_reply(
-                    messages,
-                    context,
-                    provider,
-                    model_name,
-                    vision_model,
-                    allow_cloud,
+            with st.status(":shimmer[Thinking]", type="compact") as status:
+                reply = st.write_stream(
+                    stream_reply(
+                        messages,
+                        context,
+                        provider,
+                        model_name,
+                        vision_model,
+                        allow_cloud,
+                    )
                 )
-            )
+                status.update(label="Thought for a moment", state="complete")
             conversation_store.add_message(
                 active_chat_id,
                 "assistant",
