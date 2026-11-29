@@ -3,6 +3,7 @@
 import os
 
 import httpx
+import streamlit as st
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_ollama import ChatOllama
 from ollama import Client

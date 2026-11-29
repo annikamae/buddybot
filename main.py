@@ -111,6 +111,15 @@ SECURITY_HEADERS = [
 
 
 # ---------- Cached resources ----------
+import os
+
+# Check for environment variable first, then fall back to default
+ollama_url_env = os.environ.get("OLLAMA_URL")
+OLLAMA_URL = ollama_url_env if ollama_url_env else "http://localhost:11434"
+
+# Check for environment variable first, then fall back to default
+freellm_url_env = os.environ.get("FREELLM_URL")
+FREELLM_URL = freellm_url_env if freellm_url_env else "http://localhost:31415/v1"
 @st.cache_resource(show_spinner="Loading security references...")
 def load_vector_store():
     try:
@@ -795,8 +804,9 @@ with st.sidebar:
     # ─── Model ───
     with st.container(border=True):
         st.markdown("### :material/smart_toy: Model")
-        api_key_available = bool(os.environ.get("OPENAI_API_KEY"))
-        freellm_key_available = bool(os.environ.get("FREELLM_API_KEY"))
+        # Check both environment variables and st.secrets for API keys (never keys.env)
+        api_key_available = bool(os.environ.get("OPENAI_API_KEY") or st.secrets.get("OPENAI_API_KEY"))
+        freellm_key_available = bool(os.environ.get("FREELLM_API_KEY") or st.secrets.get("FREELLM_API_KEY"))
         allow_cloud = st.checkbox(
             "Allow OpenAI cloud requests",
             value=False,
@@ -813,14 +823,14 @@ with st.sidebar:
             else:
                 st.error(
                     "OpenAI cloud is unavailable. Configure OPENAI_API_KEY in the "
-                    "process environment; Buddy never reads keys.env or .env files."
+                    "process environment or st.secrets; Buddy never reads keys.env or .env files."
                 )
                 provider_options = ["ollama"]
         else:
             provider_options = ["ollama"]
             if freellm_key_available:
                 provider_options.append("freellmapi")
-                st.caption("FreeLLMAPI gateway detected on localhost:31415/v1")
+                st.caption(f"FreeLLMAPI gateway detected at {FREELLM_URL}")
             else:
                 st.caption("Local Ollama is selected; inference stays on this computer.")
 
