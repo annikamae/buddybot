@@ -773,21 +773,6 @@ with st.sidebar:
                     conversation_store.update_conversation(active_chat_id, title=title)
                     st.rerun()
 
-    # ─── Interface ───
-    with st.container(border=True):
-        st.markdown("### :material/tune: Interface")
-        sound_enabled = st.toggle(
-            "Soft interface sounds",
-            value=True,
-            key="buddy_ui_sounds_enabled",
-            help="Play a quiet, locally generated chime when you click an interactive control.",
-        )
-        UI_SFX_COMPONENT(
-            key="buddy_ui_sound_bridge",
-            data={"enabled": sound_enabled},
-        )
-        st.caption("Sounds are generated in your browser and can be turned off here.")
-
     # ─── Model ───
     with st.container(border=True):
         st.markdown("### :material/smart_toy: Model")
