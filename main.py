@@ -810,53 +810,16 @@ with st.sidebar:
     # ─── Model ───
     with st.container(border=True):
         st.markdown("### :material/smart_toy: Model")
-        # Check both environment variables and st.secrets for API keys (never keys.env)
-        api_key_available = bool(os.environ.get("OPENAI_API_KEY") or st.secrets.get("OPENAI_API_KEY"))
-        freellm_key_available = bool(os.environ.get("FREELLM_API_KEY") or st.secrets.get("FREELLM_API_KEY"))
-        allow_cloud = st.checkbox(
-            "Allow OpenAI cloud requests",
-            value=False,
-            help="When enabled, prompts, code, repository samples, and attachments may be sent to OpenAI.",
-            key="allow_openai_cloud",
-        )
-        if allow_cloud:
-            if api_key_available:
-                st.warning(
-                    "Cloud mode is enabled. Messages and review content will be sent "
-                    "to OpenAI. Switch back to Local Ollama to keep inference on this computer."
-                )
-                provider_options = ["ollama", "openai"]
-            else:
-                st.error(
-                    "OpenAI cloud is unavailable. Configure OPENAI_API_KEY in the "
-                    "process environment or st.secrets; Buddy never reads keys.env or .env files."
-                )
-                provider_options = ["ollama"]
-        else:
-            provider_options = ["ollama"]
-            if freellm_key_available:
-                provider_options.append("freellmapi")
-                st.caption(f"FreeLLMAPI gateway detected at {FREELLM_URL}")
-            else:
-                st.caption("Local Ollama is selected; inference stays on this computer.")
-
+        # Run on FreeLLMAPI local gateway only; Ollama not available in deployed app
+        provider_options = ["freellmapi"]
         provider_labels = {
-            "ollama": "Local Ollama",
-            "openai": "OpenAI (cloud)",
             "freellmapi": "FreeLLMAPI (local gateway)",
         }
-        selected_provider = active_chat["provider"]
-        if selected_provider not in provider_options:
-            selected_provider = "ollama"
-            conversation_store.update_conversation(
-                active_chat_id,
-                provider=selected_provider,
-            )
-            active_chat["provider"] = selected_provider
+        selected_provider = "freellmapi"
         provider_label = st.selectbox(
             "Model provider",
             options=[provider_labels[item] for item in provider_options],
-            index=provider_options.index(selected_provider),
+            index=0,
             key=f"provider_{active_chat_id}",
         )
         provider = next(
@@ -866,124 +829,30 @@ with st.sidebar:
             conversation_store.update_conversation(active_chat_id, provider=provider)
             active_chat["provider"] = provider
 
-        if provider == "ollama":
-            if st.button("Refresh installed models", width="stretch"):
-                list_local_models.clear()
-                st.rerun()
-            try:
-                local_models = list_local_models()
-            except (httpx.HTTPError, OllamaResponseError, OSError, ValueError) as error:
-                local_models = []
-                st.caption(
-                    "Ollama not running: "
-                    f"{type(error).__name__}: {error}. "
-                    "Download at https://ollama.com/download"
-                )
-            if local_models:
-                vision_models = [
-                    name
-                    for name in local_models
-                    if any(
-                        family in name.casefold()
-                        for family in (
-                            "llava",
-                            "vision",
-                            "moondream",
-                            "bakllava",
-                            "minicpm-v",
-                            "qwen2.5vl",
-                            "qwen3-vl",
-                            "gemma3",
-                        )
-                    )
-                ]
-                selected_model = (
-                    active_chat["model"]
-                    if active_chat["model"] in local_models
-                    else (MODEL_NAME if MODEL_NAME in local_models else local_models[0])
-                )
-                local_model = st.selectbox(
-                    "Local text model",
-                    options=local_models,
-                    index=local_models.index(selected_model),
-                    key=f"model_{active_chat_id}",
-                )
-                selected_vision = active_chat["vision_model"]
-                if vision_models:
-                    if selected_vision not in vision_models:
-                        selected_vision = (
-                            VISION_MODEL_NAME
-                            if VISION_MODEL_NAME in vision_models
-                            else vision_models[0]
-                        )
-                    vision_model = st.selectbox(
-                        "Local image model",
-                        options=vision_models,
-                        index=vision_models.index(selected_vision),
-                        key=f"vision_{active_chat_id}",
-                    )
-                else:
-                    vision_model = ""
-                    st.caption(
-                        "No local vision model is installed. Images can't be analyzed yet."
-                    )
-                if (
-                    local_model != active_chat["model"]
-                    or vision_model != active_chat["vision_model"]
-                ):
-                    conversation_store.update_conversation(
-                        active_chat_id,
-                        model=local_model,
-                        vision_model=vision_model,
-                    )
-                    active_chat["model"] = local_model
-                    active_chat["vision_model"] = vision_model
-                model_name = local_model
-            else:
-                model_name = ""
-                vision_model = ""
-        else:
-            # Determine model options based on provider
-            if active_chat["provider"] == "freellmapi":
-                # Discover models from FreeLLMAPI
-                try:
-                    freellm_api_key = os.environ.get("FREELLM_API_KEY", "")
-                    available_models = discover_freellm_models(
-                        api_key=freellm_api_key
-                    )
-                except Exception:
-                    available_models = []
-                model_options = available_models if available_models else list(OPENAI_MODEL_NAMES)
-                model_name = st.selectbox(
-                    "FreeLLMAPI model",
-                    options=model_options,
-                    index=(
-                        model_options.index(active_chat["model"])
-                        if active_chat["model"] in model_options
-                        else 0
-                    ),
-                    key=f"freellm_model_{active_chat_id}",
-                )
-            else:
-                model_name = st.selectbox(
-                    "OpenAI model",
-                    options=list(OPENAI_MODEL_NAMES),
-                    index=(
-                        OPENAI_MODEL_NAMES.index(active_chat["model"])
-                        if active_chat["model"] in OPENAI_MODEL_NAMES
-                        else 0
-                    ),
-                    key=f"openai_model_{active_chat_id}",
-                )
-            vision_model = model_name
-            if model_name != active_chat["model"]:
-                conversation_store.update_conversation(
-                    active_chat_id,
-                    model=model_name,
-                    vision_model=vision_model,
-                )
-                active_chat["model"] = model_name
-                active_chat["vision_model"] = vision_model
+        # FreeLLMAPI model selection
+        try:
+            freellm_api_key = os.environ.get("FREELLM_API_KEY", "")
+            available_models = discover_freellm_models(api_key=freellm_api_key)
+        except Exception:
+            available_models = []
+        model_options = available_models if available_models else list(OPENAI_MODEL_NAMES)
+        model_name = st.selectbox(
+            "FreeLLMAPI model",
+            options=model_options,
+            index=(
+                model_options.index(active_chat["model"]) if active_chat["model"] in model_options else 0
+            ),
+            key=f"freellm_model_{active_chat_id}",
+        )
+        vision_model = model_name
+        if model_name != active_chat["model"]:
+            conversation_store.update_conversation(
+                active_chat_id,
+                model=model_name,
+                vision_model=vision_model,
+            )
+            active_chat["model"] = model_name
+            active_chat["vision_model"] = vision_model
 
         st.caption(
             "Cloud credentials are read from the process environment only; restart "
