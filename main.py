@@ -401,7 +401,7 @@ def stream_reply(
     provider: str,
     model_name: str,
     vision_model: str,
-    allow_cloud: bool,
+    allow_cloud: bool = False,
 ):
     system_text = SYSTEM_PROMPT
     if context:
