@@ -1322,7 +1322,6 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
                         provider,
                         model_name,
                         vision_model,
-                        allow_cloud,
                     )
                 )
                 status.update(label="Thought for a moment", state="complete")
