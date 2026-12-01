@@ -160,18 +160,7 @@ def load_vector_store():
 
 
 @st.cache_resource
-def get_llm(provider: str, model_name: str, allow_cloud: bool):
-    if provider == "ollama":
-        return create_chat_model(
-            provider=provider,
-            model_name=model_name,
-        )
-    if provider == "openai":
-        return create_chat_model(
-            provider=provider,
-            model_name=model_name,
-            allow_cloud=allow_cloud,
-        )
+def get_llm(provider: str, model_name: str):
     if provider == "freellmapi":
         return create_chat_model(
             provider=provider,
@@ -183,68 +172,6 @@ def get_llm(provider: str, model_name: str, allow_cloud: bool):
 @st.cache_data(ttl=30)
 def list_local_models() -> list[str]:
     return discover_ollama_models(OLLAMA_URL)
-
-
-UI_SFX_COMPONENT = st.components.v2.component(
-    "buddy_ui_sounds",
-    html='<div data-buddy-sfx-root aria-hidden="true"></div>',
-    js="""
-export default function (component) {
-  const { data, parentElement } = component
-  const root = parentElement.querySelector("[data-buddy-sfx-root]")
-  if (!root) return
-
-  root.dataset.enabled = data?.enabled ? "true" : "false"
-  if (typeof window.__buddySfxCleanup === "function") {
-    window.__buddySfxCleanup()
-  }
-
-  const onClick = (event) => {
-    if (root.dataset.enabled !== "true") return
-    const target = event.target
-    if (!(target instanceof Element)) return
-    const control = target.closest(
-      "button, a, summary, [role='button'], [role='option'], " +
-      "[role='checkbox'], [role='switch'], input[type='checkbox'], input[type='radio']"
-    )
-    if (!control || control.disabled || control.getAttribute("aria-disabled") === "true") {
-      return
-    }
-
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext
-    if (!AudioContextClass) return
-    const context = window.__buddyAudioContext || new AudioContextClass()
-    window.__buddyAudioContext = context
-    if (context.state === "suspended") context.resume().catch(() => {})
-
-    const oscillator = context.createOscillator()
-    const gain = context.createGain()
-    const now = context.currentTime
-    oscillator.type = "sine"
-    oscillator.frequency.setValueAtTime(620, now)
-    oscillator.frequency.exponentialRampToValueAtTime(880, now + 0.045)
-    gain.gain.setValueAtTime(0.0001, now)
-    gain.gain.exponentialRampToValueAtTime(0.018, now + 0.008)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075)
-    oscillator.connect(gain)
-    gain.connect(context.destination)
-    oscillator.start(now)
-    oscillator.stop(now + 0.08)
-  }
-
-  document.addEventListener("click", onClick, true)
-  const cleanup = () => {
-    document.removeEventListener("click", onClick, true)
-    if (window.__buddySfxCleanup === cleanup) {
-      delete window.__buddySfxCleanup
-    }
-  }
-  window.__buddySfxCleanup = cleanup
-  return cleanup
-}
-""",
-    isolate_styles=False,
-)
 
 
 # ---------- Helper functions ----------
@@ -401,7 +328,6 @@ def stream_reply(
     provider: str,
     model_name: str,
     vision_model: str,
-    allow_cloud: bool = False,
 ):
     system_text = SYSTEM_PROMPT
     if context:
@@ -429,8 +355,8 @@ def stream_reply(
             messages.append(AIMessage(content=message["content"]))
 
     using_vision = any(message.get("images") for message in history[-MAX_HISTORY:])
-    active_model = vision_model if using_vision and provider == "ollama" else model_name
-    for chunk in get_llm(provider, active_model, allow_cloud).stream(messages):
+    active_model = model_name
+    for chunk in get_llm(provider, active_model).stream(messages):
         if isinstance(chunk.content, str):
             yield chunk.content
         elif chunk.content:
@@ -446,7 +372,6 @@ def generate_contribution_patch(
     repository_files: list[str],
     provider: str,
     model_name: str,
-    allow_cloud: bool,
 ) -> str:
     if not task.strip() or len(task) > MAX_TASK_CHARS:
         raise ValueError(f"Describe the change in 1 to {MAX_TASK_CHARS:,} characters.")
@@ -467,7 +392,7 @@ Do not claim to have run tests. If no safe change can be made, return exactly
         + "\n\n".join(repository_files)
         + "\n</repository_files>"
     )
-    response = get_llm(provider, model_name, allow_cloud).invoke(
+    response = get_llm(provider, model_name).invoke(
         [SystemMessage(content=system), HumanMessage(content=user)]
     )
     content = response.content
@@ -1001,7 +926,6 @@ with st.sidebar:
                                     repository_files,
                                     provider,
                                     model_name,
-                                    allow_cloud,
                                 )
                         st.session_state.buddy_contribution_patch = patch
                         if sample_notes:
@@ -1046,7 +970,6 @@ with st.sidebar:
                                     repository_files,
                                     provider,
                                     model_name,
-                                    allow_cloud,
                                 )
                             st.session_state.buddy_contribution_patch = patch
                             if sample_notes:
