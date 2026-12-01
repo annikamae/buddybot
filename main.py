@@ -20,8 +20,6 @@ from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from ollama import ResponseError as OllamaResponseError
-from openai import OpenAIError
 
 from buddy_agent import generate_task_patch, get_contribution_tasks
 from buddy_attachments import MAX_CODE_CHARS, SUPPORTED_UPLOAD_TYPES, process_uploads
@@ -39,12 +37,7 @@ from buddy_contributor import (
     create_workspace as create_contribution_workspace,
 )
 from buddy_github import fetch_github_repository
-from buddy_models import (
-    OPENAI_MODEL_NAMES,
-    create_chat_model,
-    discover_freellm_models,
-    discover_ollama_models,
-)
+from buddy_models import create_chat_model, discover_freellm_models
 from buddy_storage import ConversationStore
 
 # ---------- Settings ----------
@@ -61,7 +54,6 @@ CHAT_DB_PATH = APP_DATA_DIR / "buddy_chats.sqlite3"
 DOCUMENTS_DIR.mkdir(exist_ok=True)
 
 MODEL_NAME = "llama3.2:latest"
-OLLAMA_URL = "http://localhost:11434"
 MAX_HISTORY = 10
 COLLECTION_NAME = "buddy_security"
 AVATAR_PATH = BASE_DIR / "buddy_avatar.svg"
@@ -114,10 +106,6 @@ SECURITY_HEADERS = [
 import os
 
 # Check for environment variable first, then fall back to default
-ollama_url_env = os.environ.get("OLLAMA_URL")
-OLLAMA_URL = ollama_url_env if ollama_url_env else "http://localhost:11434"
-
-# Check for environment variable first, then fall back to default
 freellm_url_env = os.environ.get("FREELLM_URL")
 FREELLM_URL = freellm_url_env if freellm_url_env else "http://localhost:31415/v1"
 @st.cache_resource(show_spinner="Loading security references...")
@@ -167,11 +155,6 @@ def get_llm(provider: str, model_name: str):
             model_name=model_name,
         )
     raise ValueError(f"Unsupported provider: {provider}")
-
-
-@st.cache_data(ttl=30)
-def list_local_models() -> list[str]:
-    return discover_ollama_models(OLLAMA_URL)
 
 
 # ---------- Helper functions ----------
@@ -461,6 +444,51 @@ except (OSError, sqlite3.Error) as error:
     st.stop()
 st.session_state.conversation_store = conversation_store
 
+
+# ---------- Single-user authentication (pilot mode) ----------
+# Configure your pilot credentials in Streamlit Cloud Secrets as:
+#   [auth]
+#   username = "yourname"
+#   password_hash = "sha256 hex digest"
+#
+# Generate the hash locally: python -c "import hashlib; print(hashlib.sha256(b'yourpassword').hexdigest())"
+import hashlib
+
+_auth_section = st.secrets.get("auth", {}) if hasattr(st, "secrets") else {}
+BUDDY_USERNAME = _auth_section.get("username", os.environ.get("BUDDY_USERNAME", ""))
+BUDDY_PASSWORD_HASH = _auth_section.get(
+    "password_hash", os.environ.get("BUDDY_PASSWORD_HASH", "")
+)
+
+
+def _auth_ok(username: str, password: str) -> bool:
+    if not BUDDY_USERNAME or not BUDDY_PASSWORD_HASH:
+        # No credentials configured yet — allow access but warn.
+        return True
+    if username != BUDDY_USERNAME:
+        return False
+    return hashlib.sha256(password.encode("utf-8")).hexdigest() == BUDDY_PASSWORD_HASH
+
+
+if not st.session_state.get("buddy_authenticated", False):
+    st.set_page_config(page_title="Buddy | Login", page_icon=str(AVATAR_PATH))
+    st.title("🔐 Buddy — Pilot Login")
+    st.caption("Single-user access for pilot testing only.")
+    with st.form("buddy_login_form"):
+        login_username = st.text_input("Username")
+        login_password = st.text_input("Password", type="password")
+        login_submit = st.form_submit_button("Sign in", width="stretch")
+    if login_submit:
+        if _auth_ok(login_username, login_password):
+            st.session_state.buddy_authenticated = True
+            st.rerun()
+        else:
+            st.error("Invalid username or password.")
+    st.stop()
+
+# Configure the real page once authenticated.
+st.set_page_config(page_title="Buddy | Security Sidekick", page_icon=str(AVATAR_PATH))
+
 st.markdown(
     """
     <style>
@@ -680,7 +708,7 @@ with st.sidebar:
             new_id = conversation_store.create_conversation(
                 model=current["model"] if current else MODEL_NAME,
                 vision_model=current["vision_model"] if current else VISION_MODEL_NAME,
-                provider=current["provider"] if current else "ollama",
+                provider=current["provider"] if current else "freellmapi",
             )
             st.session_state.active_chat_id = new_id
             st.session_state.pending_reply_chat_id = None
@@ -760,7 +788,7 @@ with st.sidebar:
             available_models = discover_freellm_models(api_key=freellm_api_key)
         except Exception:
             available_models = []
-        model_options = available_models if available_models else list(OPENAI_MODEL_NAMES)
+        model_options = available_models if available_models else [MODEL_NAME]
         model_name = st.selectbox(
             "FreeLLMAPI model",
             options=model_options,
@@ -859,13 +887,7 @@ with st.sidebar:
                 "Buddy does not run repository code or tests. Review and test changes "
                 "yourself; opening a PR may trigger that repository's GitHub Actions."
             )
-            if provider == "openai":
-                st.warning(
-                    "OpenAI cloud is selected. Buddy will send the requested change "
-                    "and bounded repository samples to OpenAI."
-                )
-            else:
-                st.caption("Repository samples stay with your selected local Ollama model.")
+            st.caption("Repository samples stay with your selected FreeLLMAPI model.")
             st.caption(
                 "Sign in with GitHub CLI (`gh auth login`) first. Buddy uses its saved "
                 "GitHub CLI login and does not ask for or store your token. Check "
@@ -936,8 +958,6 @@ with st.sidebar:
                         RuntimeError,
                         ValueError,
                         httpx.HTTPError,
-                        OpenAIError,
-                        OllamaResponseError,
                     ) as error:
                         st.error(f"Buddy could not prepare this contribution: {error}")
 
@@ -980,8 +1000,6 @@ with st.sidebar:
                             RuntimeError,
                             ValueError,
                             httpx.HTTPError,
-                            OpenAIError,
-                            OllamaResponseError,
                         ) as error:
                             st.error(f"Buddy could not generate a patch: {error}")
 
@@ -1261,8 +1279,6 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
             TimeoutError,
             ValueError,
             httpx.HTTPError,
-            OpenAIError,
-            OllamaResponseError,
         ) as error:
             detail = str(error)
             if provider == "freellmapi" and "503" in detail:
@@ -1291,21 +1307,6 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
                     "running at the configured FREELLM_URL (default "
                     "http://localhost:31415/v1), then retry."
                 )
-            elif provider == "openai" and any(
-                marker in detail
-                for marker in (
-                    "No candidate model",
-                    "no key configured",
-                    "exhausted",
-                    "api key",
-                    "API key",
-                )
-            ):
-                message = (
-                    "OpenAI cloud returned a model/key error. Set OPENAI_API_KEY to a "
-                    "valid key in the process environment and restart Buddy, or "
-                    "switch to Local Ollama or the FreeLLMAPI gateway."
-                )
             else:
                 message = (
                     "Buddy could not complete this response. Details: "
@@ -1314,14 +1315,7 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
 
             if any(item.get("images") for item in messages[-MAX_HISTORY:]):
                 message += (
-                    f" Image messages require the vision model; install it with "
-                    f"`ollama pull {vision_model or VISION_MODEL_NAME}`."
-                )
-            elif provider == "ollama" and (
-                "ollama" in detail.lower() or "model" in detail.lower()
-            ):
-                message += (
-                    f" Check that Ollama is running and the local model `{model_name}` "
-                    "is installed."
+                    " Image messages require a vision-capable model through the "
+                    "FreeLLMAPI gateway."
                 )
             st.error(message)
