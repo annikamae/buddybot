@@ -14,10 +14,16 @@ def discover_freellm_models(
     timeout: float = 5,
 ) -> list[str]:
     """Return available models from the FreeLLMAPI endpoint."""
-    base_url = base_url or os.environ.get("FREELLM_URL", FREELLM_URL)
+    base_url = (
+        base_url
+        or os.environ.get("FREELLM_URL")
+        or (st.secrets.get("FREELLM_URL") if hasattr(st, "secrets") else None)
+        or FREELLM_URL
+    )
     headers = {}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+    key = api_key or os.environ.get("FREELLM_API_KEY") or (st.secrets.get("FREELLM_API_KEY") if hasattr(st, "secrets") else None)
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     response = httpx.get(f"{base_url}/models", headers=headers, timeout=timeout)
     response.raise_for_status()
     data = response.json()
@@ -31,12 +37,19 @@ def discover_freellm_models(
 
 def create_chat_model(provider: str, model_name: str) -> BaseChatModel:
     if provider == "freellmapi":
-        api_key = os.environ.get("FREELLM_API_KEY")
+        api_key = (
+            os.environ.get("FREELLM_API_KEY")
+            or (st.secrets.get("FREELLM_API_KEY") if hasattr(st, "secrets") else None)
+        )
         if not api_key:
             raise OSError(
-                "FreeLLMAPI use requires FREELLM_API_KEY in the process environment."
+                "FreeLLMAPI use requires FREELLM_API_KEY in process environment or st.secrets."
             )
-        base_url = os.environ.get("FREELLM_URL", FREELLM_URL)
+        base_url = (
+            os.environ.get("FREELLM_URL")
+            or (st.secrets.get("FREELLM_URL") if hasattr(st, "secrets") else None)
+            or FREELLM_URL
+        )
         from langchain_openai import ChatOpenAI
 
         return ChatOpenAI(
