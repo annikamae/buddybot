@@ -39,7 +39,7 @@ class ConversationStore:
                 CREATE TABLE IF NOT EXISTS conversations (
                     id TEXT PRIMARY KEY,
                     title TEXT NOT NULL,
-                    provider TEXT NOT NULL DEFAULT 'freellmapi',
+                    provider TEXT NOT NULL DEFAULT 'groq',
                     model TEXT NOT NULL,
                     vision_model TEXT NOT NULL,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -77,7 +77,7 @@ class ConversationStore:
         self,
         model: str,
         vision_model: str,
-        provider: str = "freellmapi",
+        provider: str = "groq",
         title: str = "New conversation",
     ) -> str:
         conversation_id = uuid.uuid4().hex

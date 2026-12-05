@@ -105,9 +105,6 @@ SECURITY_HEADERS = [
 # ---------- Cached resources ----------
 import os
 
-# Check for environment variable first, then fall back to default
-freellm_url_env = os.environ.get("FREELLM_URL")
-FREELLM_URL = freellm_url_env if freellm_url_env else "http://localhost:31415/v1"
 @st.cache_resource(show_spinner="Loading security references...")
 def load_vector_store():
     try:
@@ -149,7 +146,7 @@ def load_vector_store():
 
 @st.cache_resource
 def get_llm(provider: str, model_name: str):
-    if provider == "freellmapi":
+    if provider == "groq":
         return create_chat_model(
             provider=provider,
             model_name=model_name,
@@ -708,7 +705,7 @@ with st.sidebar:
             new_id = conversation_store.create_conversation(
                 model=current["model"] if current else MODEL_NAME,
                 vision_model=current["vision_model"] if current else VISION_MODEL_NAME,
-                provider=current["provider"] if current else "freellmapi",
+                provider=current["provider"] if current else "groq",
             )
             st.session_state.active_chat_id = new_id
             st.session_state.pending_reply_chat_id = None
@@ -1280,31 +1277,23 @@ if st.session_state.get("pending_reply_chat_id") == active_chat_id:
             httpx.HTTPError,
         ) as error:
             detail = str(error)
-            if provider == "freellmapi" and "503" in detail:
+            if "503" in detail:
                 message = (
-                    "The FreeLLMAPI gateway is running but has no usable upstream "
-                    "model right now (503). Its free provider keys are missing, "
-                    "exhausted, or rate-limited. Add provider API keys in the "
-                    "FreeLLMAPI dashboard, wait for rate limits to reset (typically "
-                    "~1-2h), or switch to Local Ollama in the sidebar."
+                    "The Groq API is currently unavailable (503). This can happen "
+                    "when rate limits are exhausted or the upstream provider is "
+                    "experiencing issues. Wait a moment and try again, or select "
+                    "a different model."
                 )
-            elif provider == "freellmapi" and any(
-                marker in detail
-                for marker in ("401", "403", "Invalid API key", "authentication")
-            ):
+            elif any(marker in detail for marker in ("401", "403", "Invalid API key", "authentication")):
                 message = (
-                    "The FreeLLMAPI gateway rejected Buddy's key. Check that "
-                    "`FREELLM_API_KEY` matches the key shown in the gateway, then "
+                    "The Groq API rejected Buddy's key. Check that `GROQ_API_KEY` "
+                    "is set correctly in your environment or Streamlit secrets, then "
                     "restart Buddy."
                 )
-            elif provider == "freellmapi" and any(
-                marker in detail
-                for marker in ("Connection", "connect", "refused", "timed out")
-            ):
+            elif any(marker in detail for marker in ("Connection", "connect", "refused", "timed out")):
                 message = (
-                    "Buddy could not reach the FreeLLMAPI gateway. Confirm it is "
-                    "running at the configured FREELLM_URL (default "
-                    "http://localhost:31415/v1), then retry."
+                    "Buddy could not reach the Groq API. Confirm your API key and "
+                    "network connectivity, then retry."
                 )
             else:
                 message = (
