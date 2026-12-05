@@ -37,7 +37,7 @@ from buddy_contributor import (
     create_workspace as create_contribution_workspace,
 )
 from buddy_github import fetch_github_repository
-from buddy_models import create_chat_model, discover_freellm_models
+from buddy_models import create_chat_model, discover_groq_models
 from buddy_storage import ConversationStore
 
 # ---------- Settings ----------
@@ -763,12 +763,11 @@ with st.sidebar:
     # ─── Model ───
     with st.container(border=True):
         st.markdown("### :material/smart_toy: Model")
-        # Run on FreeLLMAPI local gateway only; Ollama not available in deployed app
-        provider_options = ["freellmapi"]
+        provider_options = ["groq"]
         provider_labels = {
-            "freellmapi": "FreeLLMAPI (local gateway)",
+            "groq": "Groq Cloud",
         }
-        selected_provider = "freellmapi"
+        selected_provider = "groq"
         provider_label = st.selectbox(
             "Model provider",
             options=[provider_labels[item] for item in provider_options],
@@ -782,20 +781,20 @@ with st.sidebar:
             conversation_store.update_conversation(active_chat_id, provider=provider)
             active_chat["provider"] = provider
 
-        # FreeLLMAPI model selection
+        # Groq model selection
         try:
-            freellm_api_key = os.environ.get("FREELLM_API_KEY", "")
-            available_models = discover_freellm_models(api_key=freellm_api_key)
+            groq_api_key = os.environ.get("GROQ_API_KEY", "")
+            available_models = discover_groq_models(api_key=groq_api_key)
         except Exception:
             available_models = []
-        model_options = available_models if available_models else [MODEL_NAME]
+        model_options = available_models if available_models else ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
         model_name = st.selectbox(
-            "FreeLLMAPI model",
+            "Groq model",
             options=model_options,
             index=(
                 model_options.index(active_chat["model"]) if active_chat["model"] in model_options else 0
             ),
-            key=f"freellm_model_{active_chat_id}",
+            key=f"groq_model_{active_chat_id}",
         )
         vision_model = model_name
         if model_name != active_chat["model"]:

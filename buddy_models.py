@@ -8,54 +8,32 @@ from langchain_core.language_models.chat_models import BaseChatModel
 FREELLM_URL = "http://localhost:31415/v1"
 
 
-def discover_freellm_models(
-    base_url: str | None = None,
-    api_key: str | None = None,
-    timeout: float = 5,
-) -> list[str]:
-    """Return available models from the FreeLLMAPI endpoint."""
-    base_url = (
-        base_url
-        or os.environ.get("FREELLM_URL")
-        or (st.secrets.get("FREELLM_URL") if hasattr(st, "secrets") else None)
-        or FREELLM_URL
-    )
-    headers = {}
-    key = api_key or os.environ.get("FREELLM_API_KEY") or (st.secrets.get("FREELLM_API_KEY") if hasattr(st, "secrets") else None)
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
-    response = httpx.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    data = response.json()
-    names = [
-        model["id"]
-        for model in data.get("data", [])
-        if isinstance(model.get("id"), str) and model["id"]
-    ]
-    return sorted(names, key=str.casefold)
+def discover_groq_models(api_key: str | None = None) -> list[str]:
+    """Return available models from the Groq API."""
+    key = api_key or os.environ.get("GROQ_API_KEY") or (st.secrets.get("GROQ_API_KEY") if hasattr(st, "secrets") else None)
+    if not key:
+        return []
 
+    from groq import Groq
+    client = Groq(api_key=key)
+    models = client.models.list()
+    return sorted([m.id for m in models.data if "llama" in m.id], key=str.casefold)
 
 def create_chat_model(provider: str, model_name: str) -> BaseChatModel:
-    if provider == "freellmapi":
+    if provider == "groq":
         api_key = (
-            os.environ.get("FREELLM_API_KEY")
-            or (st.secrets.get("FREELLM_API_KEY") if hasattr(st, "secrets") else None)
+            os.environ.get("GROQ_API_KEY")
+            or (st.secrets.get("GROQ_API_KEY") if hasattr(st, "secrets") else None)
         )
         if not api_key:
             raise OSError(
-                "FreeLLMAPI use requires FREELLM_API_KEY in process environment or st.secrets."
+                "Groq use requires GROQ_API_KEY in process environment or st.secrets."
             )
-        base_url = (
-            os.environ.get("FREELLM_URL")
-            or (st.secrets.get("FREELLM_URL") if hasattr(st, "secrets") else None)
-            or FREELLM_URL
-        )
-        from langchain_openai import ChatOpenAI
+        from langchain_groq import ChatGroq
 
-        return ChatOpenAI(
+        return ChatGroq(
             model=model_name,
             api_key=api_key,
-            base_url=base_url,
             temperature=0.2,
         )
 
