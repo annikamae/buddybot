@@ -7,7 +7,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { MessageBubble } from '@/components/MessageBubble';
 import { ChatInput } from '@/components/ChatInput';
 import { Avatar } from '@/components/Avatar';
-import { GROQ_MODELS } from '@/lib/groq';
+import { GROQ_MODELS } from '@/lib/models';
 
 function ChatInterface() {
   const { user, loading: authLoading } = useAuth();
@@ -85,7 +85,7 @@ function ChatInterface() {
           setModel={setModel}
           visionModel={visionModel}
           setVisionModel={setVisionModel}
-          models={GROQ_MODELS}
+          models={Array.from(GROQ_MODELS)}
         />
 
         <main className="flex-1 flex flex-col min-w-0 lg:ml-0">
