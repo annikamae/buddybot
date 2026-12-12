@@ -4,7 +4,7 @@ import { Message } from '@/types';
 import { Avatar } from './Avatar';
 import { format } from 'date-fns';
 import { marked } from 'marked';
-import DOMPurify from 'isomorphic-dompurify';
+import DOMPurify from 'dompurify';
 
 interface MessageBubbleProps {
   message: Message;
