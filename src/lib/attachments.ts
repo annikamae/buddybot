@@ -1,0 +1,127 @@
+import { ImageData } from '@/types';
+
+const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
+const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20MB
+const MAX_TEXT_CHARS = 12000;
+const MAX_IMAGES = 3;
+
+const TEXT_MIME_TYPES = [
+  'text/',
+  'application/json',
+  'application/xml',
+  'application/x-yaml',
+  'application/yaml',
+];
+
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+const CODE_EXTENSIONS = [
+  '.js', '.ts', '.jsx', '.tsx', '.py', '.java', '.cpp', '.c', '.h', '.hpp',
+  '.cs', '.go', '.rs', '.rb', '.php', '.swift', '.kt', '.scala', '.r',
+  '.m', '.pl', '.sh', '.bash', '.zsh', '.fish', '.ps1', '.bat', '.cmd',
+  '.sql', '.html', '.htm', '.css', '.scss', '.sass', '.less', '.vue',
+  '.svelte', '.json', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf',
+  '.md', '.mdx', '.txt', '.rst', '.tex', '.dockerfile', '.gitignore',
+];
+
+function isTextFile(file: File): boolean {
+  if (TEXT_MIME_TYPES.some((t) => file.type.startsWith(t))) return true;
+  if (CODE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) return true;
+  return false;
+}
+
+function isImageFile(file: File): boolean {
+  return IMAGE_MIME_TYPES.includes(file.type);
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function resizeImage(base64: string, maxDimension = 1024): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let { width, height } = img;
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Could not get canvas context'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = reject;
+    img.src = base64;
+  });
+}
+
+export async function processUploads(files: File[]): Promise<{
+  textContent: string;
+  images: ImageData[];
+  errors: string[];
+}> {
+  const errors: string[] = [];
+  let totalSize = 0;
+  const textParts: string[] = [];
+  const images: ImageData[] = [];
+
+  for (const file of files) {
+    if (file.size > MAX_FILE_SIZE) {
+      errors.push(`${file.name}: File exceeds 8MB limit`);
+      continue;
+    }
+    if (totalSize + file.size > MAX_TOTAL_SIZE) {
+      errors.push(`${file.name}: Total upload would exceed 20MB limit`);
+      continue;
+    }
+    totalSize += file.size;
+
+    if (isImageFile(file) && images.length < MAX_IMAGES) {
+      try {
+        const base64 = await fileToBase64(file);
+        const resized = await resizeImage(base64);
+        images.push({
+          name: file.name,
+          mime: 'image/jpeg',
+          data: resized.split(',')[1] || '',
+        });
+      } catch {
+        errors.push(`${file.name}: Failed to process image`);
+      }
+    } else if (isTextFile(file)) {
+      try {
+        const text = await file.text();
+        const truncated = text.slice(0, MAX_TEXT_CHARS);
+        textParts.push(`\n--- ${file.name} ---\n${truncated}`);
+      } catch {
+        errors.push(`${file.name}: Failed to read text file`);
+      }
+    } else {
+      errors.push(`${file.name}: Unsupported file type (only text/code/images allowed)`);
+    }
+  }
+
+  return {
+    textContent: textParts.join('\n'),
+    images,
+    errors,
+  };
+}
