@@ -1,8 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import { Avatar } from './Avatar';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -31,7 +29,6 @@ export function Sidebar({
   setVisionModel,
   models,
 }: SidebarProps) {
-  const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'model' | 'tools' | 'account'>('model');
 
   if (!isOpen) return null;
@@ -44,20 +41,27 @@ export function Sidebar({
         aria-hidden="true"
       />
       <aside
-        className={`fixed lg:relative inset-y-0 left-0 z-50 w-72 bg-gray-950 border-r border-gray-800 transform transition-transform duration-300 flex flex-col ${
+        className={`fixed lg:relative inset-y-0 left-0 z-50 w-72 bg-card border-r border-border transform transition-transform duration-300 flex flex-col ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Header */}
-        <div className="p-4 border-b border-gray-800 flex items-center gap-3">
-          <Avatar size={40} alt="Buddy" />
+        <div className="p-4 border-b border-border flex items-center gap-3">
+          <img
+            src="/buddy-logo.png"
+            alt="Buddy logo"
+            width={32}
+            height={32}
+            className="rounded-lg"
+            draggable={false}
+          />
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-semibold text-white truncate">Buddy</h1>
-            <p className="text-xs text-gray-400">Security Assistant</p>
+            <h1 className="text-lg font-semibold text-foreground truncate">Buddy</h1>
+            <p className="text-xs text-muted-foreground">Security Assistant</p>
           </div>
           <button
             onClick={onClose}
-            className="lg:hidden p-1 text-gray-400 hover:text-white transition-colors"
+            className="lg:hidden p-1 text-muted-foreground hover:text-foreground transition-colors"
             aria-label="Close sidebar"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,7 +71,7 @@ export function Sidebar({
         </div>
 
         {/* Navigation */}
-        <nav className="flex border-b border-gray-800 px-2 py-1" role="tablist">
+        <nav className="flex border-b border-border px-2 py-1" role="tablist">
           {[
             { id: 'model', label: 'Models', icon: (
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -93,8 +97,8 @@ export function Sidebar({
               aria-selected={activeTab === tab.id}
               className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === tab.id
-                  ? 'bg-green-500/10 text-green-400'
-                  : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/50'
+                  ? 'bg-primary/10 text-primary'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
               {tab.icon}
@@ -110,13 +114,13 @@ export function Sidebar({
             <div role="tabpanel" id="model-panel">
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">
+                  <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">
                     Chat Model
                   </label>
                   <select
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent appearance-none"
+                    className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
                   >
                     {models.map((m) => (
                       <option key={m} value={m}>
@@ -127,13 +131,13 @@ export function Sidebar({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wide">
+                  <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">
                     Vision Model
                   </label>
                   <select
                     value={visionModel}
                     onChange={(e) => setVisionModel(e.target.value)}
-                    className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent appearance-none"
+                    className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
                   >
                     <option value="llama-3.2-11b-vision-preview">llama-3.2-11b-vision-preview</option>
                     <option value="llama-3.2-90b-vision-preview">llama-3.2-90b-vision-preview</option>
@@ -147,11 +151,11 @@ export function Sidebar({
           {activeTab === 'tools' && (
             <div role="tabpanel" id="tools-panel">
               <div className="space-y-4">
-                <div className="p-3 bg-gray-900/50 border border-gray-800 rounded-lg">
-                  <p className="text-sm text-gray-300 mb-3">
+                <div className="p-3 bg-muted/20 border border-border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-3">
                     Attach files (text, code, images up to 8MB each, 20MB total) using the paperclip icon in the chat input.
                   </p>
-                  <div className="grid grid-cols-2 gap-2 text-xs text-gray-400">
+                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                     <span>📄 Text/Code</span>
                     <span>🖼️ Images</span>
                     <span>📁 Max 8MB/file</span>
@@ -159,19 +163,19 @@ export function Sidebar({
                   </div>
                 </div>
 
-                <div className="p-3 bg-gray-900/50 border border-gray-800 rounded-lg">
-                  <h4 className="text-sm font-medium text-gray-300 mb-2">Quick Actions</h4>
+                <div className="p-3 bg-muted/20 border border-border rounded-lg">
+                  <h4 className="text-sm font-medium text-foreground mb-2">Quick Actions</h4>
                   <div className="space-y-2">
-                    <button className="w-full text-left p-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-gray-300 transition-colors">
+                    <button className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors">
                       Generate SECURITY.md
                     </button>
-                    <button className="w-full text-left p-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-gray-300 transition-colors">
+                    <button className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors">
                       Add Dependabot config
                     </button>
-                    <button className="w-full text-left p-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-gray-300 transition-colors">
+                    <button className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors">
                       Review repository
                     </button>
-                    <button className="w-full text-left p-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm text-gray-300 transition-colors">
+                    <button className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors">
                       Check website headers
                     </button>
                   </div>
@@ -184,30 +188,27 @@ export function Sidebar({
           {activeTab === 'account' && (
             <div role="tabpanel" id="account-panel">
               <div className="space-y-4">
-                <div className="p-3 bg-gray-900/50 border border-gray-800 rounded-lg">
+                <div className="p-3 bg-muted/20 border border-border rounded-lg">
                   <div className="flex items-center gap-3">
-                    <Avatar size={40} alt={user?.username || 'User'} />
+                    <div className="flex-shrink-0">
+                      <img
+                        src="/buddy-logo.png"
+                        alt="Buddy"
+                        width={32}
+                        height={32}
+                        className="rounded-lg"
+                        draggable={false}
+                      />
+                    </div>
                     <div>
-                      <p className="font-medium text-white">{user?.username || 'Guest'}</p>
-                      <p className="text-xs text-gray-400">Pilot tester</p>
+                      <p className="font-medium text-foreground">Pilot tester</p>
+                      <p className="text-xs text-muted-foreground">BuddyBot v1.0 — Security Pilot</p>
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <button
-                    onClick={logout}
-                    className="w-full flex items-center gap-2 px-3 py-2 bg-gray-800 hover:bg-red-500/10 hover:text-red-400 rounded-lg text-sm text-gray-300 transition-colors"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                    Log out
-                  </button>
-                </div>
-
-                <div className="pt-4 border-t border-gray-800">
-                  <p className="text-xs text-gray-500 text-center">
+                <div className="pt-4 border-t border-border">
+                  <p className="text-xs text-muted-foreground text-center">
                     BuddyBot v1.0 — Security Pilot
                   </p>
                 </div>

@@ -105,10 +105,10 @@ export function ChatInput({
 
   if (isLoading && isThinking) {
     return (
-      <div className="flex items-center gap-4 px-4 py-3 border-t border-gray-800 bg-gray-950/50 backdrop-blur-sm">
+      <div className="flex items-center gap-4 px-4 py-3 border-t border-border bg-card">
         <div className="flex items-center gap-3 flex-1">
-          <div className="flex items-center gap-2 text-gray-400">
-            <svg className="animate-spin h-5 w-5 text-green-400" viewBox="0 0 24 24">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <svg className="animate-spin h-5 w-5 text-primary" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
             </svg>
@@ -117,7 +117,7 @@ export function ChatInput({
         </div>
         <button
           onClick={onStop}
-          className="px-4 py-2 text-sm text-red-400 hover:text-red-300 transition-colors"
+          className="px-4 py-2 text-sm text-destructive hover:text-destructive/80 transition-colors"
         >
           Stop
         </button>
@@ -127,10 +127,10 @@ export function ChatInput({
 
   if (isLoading && !isThinking) {
     return (
-      <div className="flex items-center gap-4 px-4 py-3 border-t border-gray-800 bg-gray-950/50 backdrop-blur-sm">
+      <div className="flex items-center gap-4 px-4 py-3 border-t border-border bg-card">
         <div className="flex items-center gap-3 flex-1">
-          <div className="flex items-center gap-2 text-gray-400">
-            <svg className="animate-pulse h-5 w-5 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <svg className="animate-pulse h-5 w-5 text-accent" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
             </svg>
             <span>Generating response...</span>
@@ -138,7 +138,7 @@ export function ChatInput({
         </div>
         <button
           onClick={onStop}
-          className="px-4 py-2 text-sm text-red-400 hover:text-red-300 transition-colors"
+          className="px-4 py-2 text-sm text-destructive hover:text-destructive/80 transition-colors"
         >
           Stop
         </button>
@@ -147,44 +147,44 @@ export function ChatInput({
   }
 
   return (
-    <div className="border-t border-gray-800 bg-gray-950/50 backdrop-blur-sm">
+    <div className="border-t border-border bg-card">
       {/* Tool bar */}
       {showTools && (
-        <div className="p-3 space-y-3 border-b border-gray-800 bg-gray-900/50">
+        <div className="p-3 space-y-3 border-b border-border bg-muted/20">
           <div className="flex items-center gap-3 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
               <input
                 type="checkbox"
                 checked={useKnowledgeBaseInput}
                 onChange={(e) => setUseKnowledgeBaseInput(e.target.checked)}
-                className="w-4 h-4 accent-green-400 rounded border-gray-600"
+                className="w-4 h-4 accent-primary rounded border-border"
               />
               Use Knowledge Base (OWASP)
             </label>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-gray-300 w-full sm:w-auto">
-              <span className="text-gray-500">GitHub:</span>
+            <label className="flex items-center gap-2 text-sm text-foreground w-full sm:w-auto">
+              <span className="text-muted-foreground">GitHub:</span>
               <input
                 type="url"
                 value={githubUrlInput}
                 onChange={(e) => setGithubUrlInput(e.target.value)}
                 placeholder="https://github.com/owner/repo"
-                className="flex-1 px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent min-w-[200px]"
+                className="flex-1 px-3 py-1.5 bg-card border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent min-w-[200px]"
               />
             </label>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-gray-300 w-full sm:w-auto">
-              <span className="text-gray-500">Website:</span>
+            <label className="flex items-center gap-2 text-sm text-foreground w-full sm:w-auto">
+              <span className="text-muted-foreground">Website:</span>
               <input
                 type="url"
                 value={websiteUrlInput}
                 onChange={(e) => setWebsiteUrlInput(e.target.value)}
                 placeholder="https://example.com"
-                className="flex-1 px-3 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent min-w-[200px]"
+                className="flex-1 px-3 py-1.5 bg-card border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent min-w-[200px]"
               />
             </label>
           </div>
@@ -193,7 +193,7 @@ export function ChatInput({
 
       {/* Image previews */}
       {images.length > 0 && (
-        <div className="flex gap-2 px-4 py-2 border-b border-gray-800 overflow-x-auto">
+        <div className="flex gap-2 px-4 py-2 border-b border-border overflow-x-auto">
           {images.map((img, idx) => (
             <div key={idx} className="relative flex-shrink-0">
               <img
@@ -203,7 +203,7 @@ export function ChatInput({
               />
               <button
                 onClick={() => removeImage(idx)}
-                className="absolute -top-1 -right-1 w-5 h-5 bg-red-500/80 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-500 transition-colors"
+                className="absolute -top-1 -right-1 w-5 h-5 bg-destructive/90 text-destructive-foreground rounded-full flex items-center justify-center text-xs hover:bg-destructive transition-colors"
               >
                 ×
               </button>
@@ -219,7 +219,7 @@ export function ChatInput({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={images.length >= 3 || disabled}
-            className="p-2 text-gray-400 hover:text-green-400 hover:bg-gray-800 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+            className="p-2 text-muted-foreground hover:text-primary hover:bg-muted rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
             aria-label="Attach images"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -241,8 +241,8 @@ export function ChatInput({
             onClick={() => setShowTools(!showTools)}
             className={`p-2 rounded-lg transition-colors flex-shrink-0 ${
               showTools
-                ? 'text-green-400 bg-green-400/10'
-                : 'text-gray-400 hover:text-green-400 hover:bg-gray-800'
+                ? 'text-primary bg-primary/10'
+                : 'text-muted-foreground hover:text-primary hover:bg-muted'
             }`}
             aria-label="Toggle tools"
             aria-expanded={showTools}
@@ -261,14 +261,14 @@ export function ChatInput({
             placeholder={disabled ? 'Please log in to chat' : 'Message Buddy...'}
             disabled={disabled}
             rows={1}
-            className="flex-1 min-h-[44px] max-h-[200px] px-4 py-3 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent resize-none disabled:opacity-50"
+            className="flex-1 min-h-[44px] max-h-[200px] px-4 py-3 bg-card border border-border rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent resize-none disabled:opacity-50"
             aria-label="Chat input"
           />
 
           <button
             type="submit"
             disabled={!content.trim() && images.length === 0 || disabled}
-            className="p-3 bg-green-500 hover:bg-green-400 text-gray-950 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+            className="p-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
             aria-label="Send message"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

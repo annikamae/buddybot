@@ -4,30 +4,41 @@
 
 @layer base {
   :root {
-    --background: 10 10% 4%;
-    --foreground: 0 0% 95%;
-    --card: 10 10% 6%;
-    --card-foreground: 0 0% 95%;
-    --popover: 10 10% 6%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 160 84% 39%;
-    --primary-foreground: 0 0% 4%;
-    --secondary: 10 10% 12%;
-    --secondary-foreground: 0 0% 95%;
-    --muted: 10 10% 12%;
-    --muted-foreground: 0 0% 60%;
-    --accent: 160 84% 39%;
-    --accent-foreground: 0 0% 4%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 95%;
-    --border: 10 10% 18%;
-    --input: 10 10% 18%;
-    --ring: 160 84% 39%;
-    --radius: 0.75rem;
+    --background: #FDFBF7;
+    --foreground: #1E2D4A;
+    --card: #F5EED8;
+    --card-foreground: #1E2D4A;
+    --primary: #5D9CEC;
+    --primary-foreground: #1E2D4A;
+    --secondary: #6D7B9D;
+    --secondary-foreground: #1E2D4A;
+    --accent: #A1724B;
+    --accent-foreground: #1E2D4A;
+    --border: #D0C6A8;
+    --muted: #8E9AB4;
+    --muted-foreground: #5A6987;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: #111B2C;
+    --foreground: #F0E5C4;
+    --card: #1A273D;
+    --card-foreground: #F0E5C4;
+    --primary: #5D9CEC;
+    --primary-foreground: #1E2D4A;
+    --secondary: #6D7B9D;
+    --secondary-foreground: #F0E5C4;
+    --accent: #A1724B;
+    --accent-foreground: #1E2D4A;
+    --border: #263854;
+    --muted: #5A6987;
+    --muted-foreground: #4A5A7A;
+    --radius: 0.5rem;
   }
 
   body {
-    @apply bg-gray-950 text-gray-50;
+    @apply bg-background text-foreground;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -36,7 +47,7 @@
   }
 
   ::selection {
-    @apply bg-green-500/30 text-white;
+    @apply bg-primary/30 text-foreground;
   }
 
   /* Custom scrollbar */
@@ -46,53 +57,53 @@
   }
 
   ::-webkit-scrollbar-track {
-    @apply bg-gray-950;
+    @apply bg-background;
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-gray-700 rounded-full;
+    @apply bg-muted rounded-full;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-600;
+    @apply bg-muted-foreground/80;
   }
 
   ::-webkit-scrollbar-corner {
-    @apply bg-gray-950;
+    @apply bg-background;
   }
 }
 
 @layer components {
   .prose {
-    @apply text-gray-100;
+    @apply text-foreground;
   }
 
   .prose code {
-    @apply bg-gray-800 px-1.5 py-0.5 rounded text-green-300 text-sm font-mono;
+    @apply bg-muted/20 px-1.5 py-0.5 rounded text-accent-foreground text-sm font-mono;
   }
 
   .prose pre {
-    @apply bg-gray-900 border border-gray-700 rounded-xl p-4 overflow-x-auto;
+    @apply bg-card border border-border rounded-xl p-4 overflow-x-auto;
   }
 
   .prose pre code {
-    @apply bg-transparent p-0 text-gray-100;
+    @apply bg-transparent p-0 text-card-foreground;
   }
 
   .prose a {
-    @apply text-green-400 hover:text-green-300 underline underline-offset-2;
+    @apply text-primary hover:text-primary/90 underline underline-offset-2;
   }
 
   .prose strong {
-    @apply text-white font-semibold;
+    @apply text-foreground font-semibold;
   }
 
   .prose h1, .prose h2, .prose h3, .prose h4 {
-    @apply text-white font-semibold;
+    @apply text-foreground font-semibold;
   }
 
   .prose blockquote {
-    @apply border-l-4 border-green-500/50 pl-4 italic text-gray-300;
+    @apply border-l-4 border-accent pl-4 italic text-muted-foreground;
   }
 
   .prose ul, .prose ol {
@@ -100,7 +111,7 @@
   }
 
   .prose li::marker {
-    @apply text-green-400;
+    @apply text-accent;
   }
 
   .animate-fade-in {
@@ -154,44 +165,44 @@
 
   /* Focus visible styles */
   .focus-visible-ring:focus-visible {
-    @apply outline-none ring-2 ring-green-400/50 ring-offset-2 ring-offset-gray-950;
+    @apply outline-none ring-2 ring-primary/50 ring-offset-2 ring-offset-background;
   }
 
   /* Glass morphism */
   .glass {
-    @apply bg-gray-950/80 backdrop-blur-xl border border-gray-800/50;
+    @apply bg-background/80 backdrop-blur-xl border border-border/60;
   }
 
   .glass-strong {
-    @apply bg-gray-950/90 backdrop-blur-2xl border border-gray-800/30;
+    @apply bg-background/90 backdrop-blur-2xl border border-border/40;
   }
 
   /* Gradient text */
   .gradient-text {
-    @apply bg-gradient-to-r from-green-400 to-blue-400 bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent;
   }
 
   /* Input styles */
   .input-base {
-    @apply w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500
-           focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent
+    @apply w-full px-4 py-3 bg-card border border-border rounded-xl text-foreground placeholder-muted-foreground
+           focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply px-6 py-3 bg-green-500 hover:bg-green-400 text-gray-950 font-medium rounded-xl
+    @apply px-6 py-3 bg-primary text-primary-foreground font-medium rounded-xl
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible-ring;
   }
 
   .btn-secondary {
-    @apply px-6 py-3 bg-gray-800 hover:bg-gray-700 text-gray-100 font-medium rounded-xl
-           border border-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
+    @apply px-6 py-3 bg-card border border-border rounded-lg text-foreground font-medium
+           transition-colors disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible-ring;
   }
 
   .btn-ghost {
-    @apply px-4 py-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg
+    @apply px-4 py-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible-ring;
   }
@@ -230,7 +241,7 @@
   /* Gradient borders */
   .gradient-border {
     position: relative;
-    background: linear-gradient(to right, #0a0a0f, #0a0a0f);
+    background: linear-gradient(to right, var(--background), var(--background));
     background-clip: padding-box;
   }
 
@@ -240,7 +251,7 @@
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(135deg, #00d4aa, #0066ff);
+    background: linear-gradient(135deg, var(--primary), var(--accent));
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;

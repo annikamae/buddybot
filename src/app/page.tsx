@@ -37,10 +37,10 @@ function ChatInterface() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="flex items-center gap-3">
           <Avatar size={48} alt="Buddy" thinking />
-          <span className="text-white text-lg">Loading...</span>
+          <span className="text-foreground text-lg">Loading...</span>
         </div>
       </div>
     );
@@ -51,13 +51,13 @@ function ChatInterface() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Mobile header */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-gray-950/95 backdrop-blur-sm border-b border-gray-800">
+      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-sm border-b border-border">
         <div className="flex items-center justify-between h-16 px-4">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 text-gray-400 hover:text-white transition-colors"
+            className="p-2 text-muted-foreground hover:text-primary transition-colors"
             aria-label="Open menu"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -68,8 +68,8 @@ function ChatInterface() {
           <div className="flex items-center gap-3 flex-1 mx-4">
             <Avatar size={32} alt="Buddy" thinking={isThinking} generating={isLoading && !isThinking} />
             <div className="flex-1 min-w-0">
-              <h1 className="text-sm font-semibold text-white truncate">Buddy</h1>
-              <p className="text-xs text-gray-400 truncate">Security Assistant</p>
+              <h1 className="text-sm font-semibold text-foreground truncate">Buddy</h1>
+              <p className="text-xs text-muted-foreground truncate">Security Assistant</p>
             </div>
           </div>
 
@@ -94,8 +94,8 @@ function ChatInterface() {
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center">
                 <Avatar size={80} alt="Buddy" className="mb-6 opacity-50" />
-                <h2 className="text-2xl font-medium text-white mb-2">Welcome to Buddy</h2>
-                <p className="text-gray-400 max-w-md mx-auto mb-6">
+                <h2 className="text-2xl font-medium text-foreground mb-2">Welcome to Buddy</h2>
+                <p className="text-muted-foreground max-w-md mx-auto mb-6">
                   Your cybersecurity assistant. Ask about vulnerabilities, secure coding,
                   threat modeling, or have me review code and repositories.
                 </p>
@@ -109,7 +109,7 @@ function ChatInterface() {
                     <button
                       key={suggestion}
                       onClick={() => sendMessage(suggestion, [], model, visionModel, true, '', '')}
-                      className="text-left p-3 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-sm text-gray-300 transition-colors"
+                      className="text-left p-3 bg-card hover:bg-muted border border-border rounded-lg text-sm text-muted-foreground transition-colors"
                     >
                       {suggestion}
                     </button>
@@ -168,28 +168,28 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Avatar size={80} alt="Buddy" className="mx-auto mb-4" />
-          <h1 className="text-3xl font-bold text-white mb-2">Welcome to Buddy</h1>
-          <p className="text-gray-400">Security Assistant — Pilot Access</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Welcome to Buddy</h1>
+          <p className="text-muted-foreground">Security Assistant — Pilot Access</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+            <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive/400 text-sm">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Username</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Username</label>
             <input
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent"
+              className="w-full px-4 py-3 bg-card border border-border rounded-lg text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
               placeholder="Enter username"
               required
               autoComplete="username"
@@ -198,12 +198,12 @@ function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">Password</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Password</label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-green-400/50 focus:border-transparent"
+              className="w-full px-4 py-3 bg-card border border-border rounded-lg text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
               placeholder="Enter password"
               required
               autoComplete="current-password"
@@ -214,7 +214,7 @@ function LoginPage() {
           <button
             type="submit"
             disabled={loading || authLoading}
-            className="w-full py-3 bg-green-500 hover:bg-green-400 disabled:bg-green-500/50 text-gray-950 font-medium rounded-lg transition-colors"
+            className="w-full py-3 bg-primary text-primary-foreground font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
               <span className="flex items-center justify-center gap-2">
@@ -230,7 +230,7 @@ function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-gray-500">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           Single-user pilot mode. Contact admin for credentials.
         </p>
       </div>

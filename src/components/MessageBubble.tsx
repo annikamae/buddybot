@@ -36,8 +36,8 @@ export function MessageBubble({ message, isLast }: MessageBubbleProps) {
       <div
         className={`max-w-[75%] rounded-2xl px-4 py-3 ${
           isUser
-            ? 'bg-gradient-to-br from-blue-600 to-blue-500 text-white rounded-br-md'
-            : 'bg-gray-800/50 border border-gray-700/50 text-gray-100 rounded-bl-md backdrop-blur-sm'
+            ? 'bg-gradient-to-br from-primary to-accent text-primary-foreground rounded-br-md'
+            : 'bg-card border border-border text-card-foreground rounded-bl-md'
         }`}
       >
         {message.images && message.images.length > 0 && (
@@ -54,13 +54,13 @@ export function MessageBubble({ message, isLast }: MessageBubbleProps) {
         )}
 
         <div
-          className="prose prose-sm prose-invert max-w-none break-words"
+          className="prose prose-sm max-w-none break-words message-bubble-content"
           dangerouslySetInnerHTML={{ __html: cleanHtml }}
         />
 
         <div
           className={`flex items-center gap-2 mt-2 text-xs ${
-            isUser ? 'text-blue-100/70' : 'text-gray-400'
+            isUser ? 'text-primary-foreground/80' : 'text-muted-foreground'
           }`}
         >
           <span>{time}</span>

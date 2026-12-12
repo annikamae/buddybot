@@ -13,76 +13,59 @@ interface AvatarProps {
 export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
   ({ size = 40, className = '', alt = 'Buddy', thinking = false, generating = false }, ref) => {
     const statusText = thinking ? 'Thinking...' : generating ? 'Generating...' : '';
+    const isBusy = thinking || generating;
+    const ringColor = thinking ? '#5D9CEC' : '#A1724B';
 
     return (
-      <div
-        ref={ref}
-        className={`relative inline-flex items-center justify-center ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 100 100"
-          className="rounded-full"
-          role="img"
-          aria-label={alt}
+      <div ref={ref} className={`relative inline-flex items-center ${className}`}>
+        <div
+          className={`relative flex-shrink-0 rounded-full ${isBusy ? 'animate-glow-pulse' : ''}`}
+          style={{ width: size, height: size }}
         >
-          <defs>
-            <linearGradient id="shieldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#00d4aa" />
-              <stop offset="100%" stopColor="#0066ff" />
-            </linearGradient>
-            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="2" result="coloredBlur" />
-              <feMerge>
-                <feMergeNode in="coloredBlur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {/* Shield background */}
-          <path
-            d="M50 5 L90 20 L90 65 C90 85 50 95 50 95 C50 95 10 85 10 65 L10 20 Z"
-            fill="url(#shieldGradient)"
-            filter="url(#glow)"
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/buddy-logo.png"
+            alt={alt}
+            width={size}
+            height={size}
+            className="rounded-full object-cover"
+            style={{ width: size, height: size }}
           />
 
-          {/* Shield border */}
-          <path
-            d="M50 5 L90 20 L90 65 C90 85 50 95 50 95 C50 95 10 85 10 65 L10 20 Z"
-            fill="none"
-            stroke="rgba(255,255,255,0.3)"
-            strokeWidth="1.5"
-          />
+          {/* Circular loading ring */}
+          {isBusy && (
+            <svg
+              className="absolute -inset-1 animate-spin pointer-events-none"
+              style={{ width: size + 8, height: size + 8 }}
+              viewBox="0 0 50 50"
+              aria-hidden="true"
+            >
+              <circle
+                cx="25"
+                cy="25"
+                r="23"
+                fill="none"
+                stroke={ringColor}
+                strokeWidth="3"
+                strokeDasharray="140 40"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
+        </div>
 
-          {/* Lock icon */}
-          <g fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="35" y="30" width="30" height="20" rx="3" />
-            <path d="M50 30 L50 20" />
-            <path d="M40 20 Q40 15 45 15 L55 15 Q60 15 60 20" />
-          </g>
-        </svg>
-
-        {/* Circular loading ring */}
-        {(thinking || generating) && (
-          <svg
-            className="absolute -inset-1 animate-spin"
-            style={{ width: size + 8, height: size + 8 }}
-            viewBox="0 0 50 50"
+        {/* Thinking / Generating badge beside the avatar */}
+        {isBusy && statusText && (
+          <span
+            role="status"
+            className={`ml-2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium animate-badge-shine ${
+              thinking
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-accent text-accent-foreground'
+            }`}
           >
-            <circle
-              cx="25"
-              cy="25"
-              r="23"
-              fill="none"
-              stroke={thinking ? '#00d4aa' : '#0066ff'}
-              strokeWidth="3"
-              strokeDasharray="140 40"
-              strokeLinecap="round"
-            />
-          </svg>
+            {statusText}
+          </span>
         )}
       </div>
     );
