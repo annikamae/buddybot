@@ -1,1 +1,1 @@
-{"version":1,"functions":{"/api/chat":{"maxDuration":60}}}
+{"version":1,"functions":{"/api/models":{},"/api/chat":{"maxDuration":60}}}
