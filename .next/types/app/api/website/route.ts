@@ -1,4 +1,4 @@
-// File: C:\Users\Annika\OneDrive\Desktop\buddybot\src\app\api\website\route.ts
+// File: c:\Users\Annika\OneDrive\Desktop\buddybot\src\app\api\website\route.ts
 import * as entry from '../../../../../src/app/api/website/route.js'
 import type { NextRequest } from 'next/server.js'
 
