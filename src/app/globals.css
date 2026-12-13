@@ -4,36 +4,36 @@
 
 @layer base {
   :root {
-    --background: #FDFBF7;
-    --foreground: #1E2D4A;
-    --card: #F5EED8;
-    --card-foreground: #1E2D4A;
-    --primary: #5D9CEC;
-    --primary-foreground: #1E2D4A;
-    --secondary: #6D7B9D;
-    --secondary-foreground: #1E2D4A;
-    --accent: #A1724B;
-    --accent-foreground: #1E2D4A;
-    --border: #D0C6A8;
-    --muted: #8E9AB4;
-    --muted-foreground: #5A6987;
+    --background: 253 251 247;
+    --foreground: 30 45 74;
+    --card: 245 238 216;
+    --card-foreground: 30 45 74;
+    --primary: 93 156 236;
+    --primary-foreground: 30 45 74;
+    --secondary: 109 123 157;
+    --secondary-foreground: 30 45 74;
+    --accent: 161 114 75;
+    --accent-foreground: 30 45 74;
+    --border: 208 198 168;
+    --muted: 142 154 180;
+    --muted-foreground: 90 105 135;
     --radius: 0.5rem;
   }
 
   .dark {
-    --background: #111B2C;
-    --foreground: #F0E5C4;
-    --card: #1A273D;
-    --card-foreground: #F0E5C4;
-    --primary: #5D9CEC;
-    --primary-foreground: #1E2D4A;
-    --secondary: #6D7B9D;
-    --secondary-foreground: #F0E5C4;
-    --accent: #A1724B;
-    --accent-foreground: #1E2D4A;
-    --border: #263854;
-    --muted: #5A6987;
-    --muted-foreground: #4A5A7A;
+    --background: 17 27 44;
+    --foreground: 240 229 196;
+    --card: 26 39 61;
+    --card-foreground: 240 229 196;
+    --primary: 93 156 236;
+    --primary-foreground: 17 27 44;
+    --secondary: 109 123 157;
+    --secondary-foreground: 240 229 196;
+    --accent: 161 114 75;
+    --accent-foreground: 17 27 44;
+    --border: 38 56 84;
+    --muted: 90 105 135;
+    --muted-foreground: 74 90 122;
     --radius: 0.5rem;
   }
 
@@ -65,7 +65,7 @@
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/80;
+    @apply bg-muted/80;
   }
 
   ::-webkit-scrollbar-corner {
@@ -241,7 +241,7 @@
   /* Gradient borders */
   .gradient-border {
     position: relative;
-    background: linear-gradient(to right, var(--background), var(--background));
+    background: linear-gradient(to right, rgb(var(--background)), rgb(var(--background)));
     background-clip: padding-box;
   }
 
@@ -251,7 +251,7 @@
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(135deg, var(--primary), var(--accent));
+    background: linear-gradient(135deg, rgb(var(--primary)), rgb(var(--accent)));
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;

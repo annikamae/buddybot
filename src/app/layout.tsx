@@ -4,7 +4,6 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Buddy — Security Assistant',
   description: 'Your cybersecurity AI assistant for code review, vulnerability analysis, and security best practices',
-  colorScheme: 'light dark',
   icons: {
     icon: '/buddy-logo.png',
     shortcut: '/buddy-logo.png',
@@ -15,6 +14,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  colorScheme: 'light dark',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#FDFBF7' },
     { media: '(prefers-color-scheme: dark)', color: '#111B2C' },

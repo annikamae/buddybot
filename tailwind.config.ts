@@ -10,10 +10,10 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: 'var(--background)',
-        foreground: 'var(--foreground)',
-        card: 'var(--card)',
-        'card-foreground': 'var(--card-foreground)',
+        background: 'rgb(var(--background) / <alpha-value>)',
+        foreground: 'rgb(var(--foreground) / <alpha-value>)',
+        card: 'rgb(var(--card) / <alpha-value>)',
+        'card-foreground': 'rgb(var(--card-foreground) / <alpha-value>)',
         primary: {
           DEFAULT: '#5D9CEC',
           50: '#F0F4FD',
@@ -68,20 +68,21 @@ const config: Config = {
           900: '#324060',
         },
         border: {
-          DEFAULT: 'var(--border)',
+          DEFAULT: 'rgb(var(--border) / <alpha-value>)',
           light: '#D0C6A8',
           dark: '#263854',
         },
-        'primary-foreground': 'var(--primary-foreground)',
-        'secondary-foreground': 'var(--secondary-foreground)',
-        'accent-foreground': 'var(--accent-foreground)',
-        'muted-foreground': 'var(--muted-foreground)',
+        'primary-foreground': 'rgb(var(--primary-foreground) / <alpha-value>)',
+        'secondary-foreground': 'rgb(var(--secondary-foreground) / <alpha-value>)',
+        'accent-foreground': 'rgb(var(--accent-foreground) / <alpha-value>)',
+        'muted-foreground': 'rgb(var(--muted-foreground) / <alpha-value>)',
         destructive: {
           DEFAULT: '#C0392B',
           400: '#E0604F',
           500: '#C0392B',
           600: '#A93226',
         },
+        'destructive-foreground': '#FFFFFF',
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'Noto Sans', 'sans-serif'],

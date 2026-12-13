@@ -7,6 +7,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { MessageBubble } from '@/components/MessageBubble';
 import { ChatInput } from '@/components/ChatInput';
 import { Avatar } from '@/components/Avatar';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { GROQ_MODELS } from '@/lib/models';
 
 function ChatInterface() {
@@ -73,7 +74,7 @@ function ChatInterface() {
             </div>
           </div>
 
-          <div className="w-10" />
+          <ThemeToggle />
         </div>
       </header>
 
