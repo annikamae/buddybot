@@ -105,7 +105,7 @@ export function ChatInput({
 
   if (isLoading && isThinking) {
     return (
-      <div className="flex items-center gap-4 px-4 py-3 border-t border-border bg-card">
+      <div className="flex items-center gap-4 px-4 py-3 border-t border-border/60 glass-strong">
         <div className="flex items-center gap-3 flex-1">
           <div className="flex items-center gap-2 text-muted-foreground">
             <svg className="animate-spin h-5 w-5 text-primary" viewBox="0 0 24 24">
@@ -127,7 +127,7 @@ export function ChatInput({
 
   if (isLoading && !isThinking) {
     return (
-      <div className="flex items-center gap-4 px-4 py-3 border-t border-border bg-card">
+      <div className="flex items-center gap-4 px-4 py-3 border-t border-border/60 glass-strong">
         <div className="flex items-center gap-3 flex-1">
           <div className="flex items-center gap-2 text-muted-foreground">
             <svg className="animate-pulse h-5 w-5 text-accent" viewBox="0 0 24 24" fill="currentColor">
@@ -147,7 +147,7 @@ export function ChatInput({
   }
 
   return (
-    <div className="border-t border-border bg-card">
+    <div className="border-t border-border/60 glass-strong">
       {/* Tool bar */}
       {showTools && (
         <div className="p-3 space-y-3 border-b border-border bg-muted/20">
@@ -253,17 +253,19 @@ export function ChatInput({
             </svg>
           </button>
 
-          <textarea
-            ref={textareaRef}
-            value={content}
-            onChange={handleTextareaChange}
-            onKeyDown={handleKeyDown}
-            placeholder={disabled ? 'Please log in to chat' : 'Message Buddy...'}
-            disabled={disabled}
-            rows={1}
-            className="flex-1 min-h-[44px] max-h-[200px] px-4 py-3 bg-card border border-border rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent resize-none disabled:opacity-50"
-            aria-label="Chat input"
-          />
+          <div className="gradient-border flex-1 rounded-xl shadow-sm">
+            <textarea
+              ref={textareaRef}
+              value={content}
+              onChange={handleTextareaChange}
+              onKeyDown={handleKeyDown}
+              placeholder={disabled ? 'Please log in to chat' : 'Message Buddy...'}
+              disabled={disabled}
+              rows={1}
+              className="w-full min-h-[44px] max-h-[200px] px-4 py-3 bg-card/70 backdrop-blur-sm rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent resize-none disabled:opacity-50"
+              aria-label="Chat input"
+            />
+          </div>
 
           <button
             type="submit"

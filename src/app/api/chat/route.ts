@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGroqClient, GROQ_MODELS, type GroqModel } from '@/lib/groq';
+import { streamChatWithFallback } from '@/lib/providers';
 import { getKnowledgeContext } from '@/lib/rag';
 import { checkHeaders } from '@/lib/url-validator';
 import { fetchGitHubRepository } from '@/lib/github';
@@ -32,8 +32,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { messages, model, visionModel, useKnowledgeBase, githubUrl, websiteUrl } = body;
 
-    // Validate model
-    const chatModel = GROQ_MODELS.includes(model as GroqModel) ? model : 'llama-3.3-70b-versatile';
+    // Validate model - use requested model or default
+    const chatModel = model || 'llama-3.3-70b-versatile';
     const chosenVisionModel = visionModel || 'llama-3.2-11b-vision-preview';
 
     // Build context from tools
@@ -110,31 +110,30 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const groq = getGroqClient();
     const finalModel = hasImages ? chosenVisionModel : chatModel;
 
-    // Stream response
-    const stream = await groq.chat.completions.create({
-      model: finalModel,
-      messages: formattedMessages,
-      temperature: 0.2,
-      stream: true,
-    });
-
-    // Create a readable stream for the response
+    // Stream response using multi-provider with fallback
     const encoder = new TextEncoder();
     const readable = new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of stream) {
-            const content = chunk.choices[0]?.delta?.content || '';
-            if (content) {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`));
+          for await (const chunk of streamChatWithFallback(formattedMessages, finalModel, { temperature: 0.2 })) {
+            if (chunk.error) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: chunk.error })}\n\n`));
+              controller.close();
+              return;
+            }
+            if (chunk.content) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: chunk.content })}\n\n`));
+            }
+            if (chunk.done) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true, toolResults })}\n\n`));
+              controller.close();
+              return;
             }
           }
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true, toolResults })}\n\n`));
-          controller.close();
         } catch (error) {
+          console.error('Chat streaming error:', error);
           controller.error(error);
         }
       },

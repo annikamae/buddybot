@@ -1,0 +1,50 @@
+// Provider abstraction for chat completion streaming.
+// Supports multiple LLM providers (Groq native, FreeLLM OpenAI-compatible)
+// with automatic fallback for model_not_found and rate-limit failures.
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string | ContentPart[];
+}
+
+export interface ContentPart {
+  type: 'text' | 'image_url';
+  text?: string;
+  image_url?: { url: string };
+}
+
+export interface ChatCompletionChunk {
+  content: string;
+  done?: boolean;
+  error?: string;
+}
+
+export interface ProviderConfig {
+  name: string;
+  baseUrl?: string;
+  apiKey?: string;
+  models: string[];
+  isAvailable: boolean;
+}
+
+export interface ModelInfo {
+  id: string;
+  provider: string;
+  description?: string;
+  supportsVision?: boolean;
+}
+
+export abstract class ChatProvider {
+  abstract readonly name: string;
+  abstract readonly models: ModelInfo[];
+  abstract isAvailable(): boolean;
+  abstract streamChat(
+    messages: ChatMessage[],
+    model: string,
+    options?: { temperature?: number; maxTokens?: number }
+  ): AsyncIterable<ChatCompletionChunk>;
+
+  async listModels(): Promise<ModelInfo[]> {
+    return this.models;
+  }
+}

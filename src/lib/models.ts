@@ -16,3 +16,25 @@ export const VISION_MODELS = [
 ] as const;
 
 export type VisionModel = (typeof VISION_MODELS)[number];
+
+// FreeLLM models (OpenAI-compatible API via FreeLLM gateway)
+export const FREE_LLM_MODELS = [
+  'free-fast',
+  'free-strong',
+  'free-reasoning',
+  'gpt-4o-mini',
+  'gpt-4o',
+  'claude-3-haiku',
+  'llama-3.3-70b-versatile',
+] as const;
+
+export type FreeLLMModel = (typeof FREE_LLM_MODELS)[number];
+
+// All known models for client-side dropdowns (deduplicated)
+export const ALL_KNOWN_MODELS = [
+  ...GROQ_MODELS,
+  ...VISION_MODELS,
+  ...FREE_LLM_MODELS,
+] as const;
+
+export type KnownModel = (typeof ALL_KNOWN_MODELS)[number];

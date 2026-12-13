@@ -8,7 +8,7 @@ import { MessageBubble } from '@/components/MessageBubble';
 import { ChatInput } from '@/components/ChatInput';
 import { Avatar } from '@/components/Avatar';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { GROQ_MODELS } from '@/lib/models';
+import { ALL_KNOWN_MODELS } from '@/lib/models';
 
 function ChatInterface() {
   const { user, loading: authLoading } = useAuth();
@@ -52,9 +52,35 @@ function ChatInterface() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col relative">
+      {/* Gemini-inspired ambient background */}
+      <div className="ambient-bg" aria-hidden="true">
+        <div className="ambient-orb animate-drift-slow animate-pulse-gentle" style={{
+          width: '400px',
+          height: '400px',
+          top: '-10%',
+          left: '-5%',
+          background: 'radial-gradient(circle, rgba(93, 156, 236, 0.3) 0%, transparent 70%)',
+        }} />
+        <div className="ambient-orb animate-drift-slow animate-pulse-gentle" style={{
+          width: '500px',
+          height: '500px',
+          bottom: '-15%',
+          right: '-10%',
+          background: 'radial-gradient(circle, rgba(161, 114, 75, 0.25) 0%, transparent 70%)',
+          animationDelay: '3s',
+        }} />
+        <div className="ambient-orb animate-pulse-gentle" style={{
+          width: '300px',
+          height: '300px',
+          top: '40%',
+          left: '60%',
+          background: 'radial-gradient(circle, rgba(109, 123, 157, 0.2) 0%, transparent 70%)',
+          animationDelay: '5s',
+        }} />
+      </div>
       {/* Mobile header */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-sm border-b border-border">
+      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 glass border-b border-border/60">
         <div className="flex items-center justify-between h-16 px-4">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -86,7 +112,7 @@ function ChatInterface() {
           setModel={setModel}
           visionModel={visionModel}
           setVisionModel={setVisionModel}
-          models={Array.from(GROQ_MODELS)}
+          models={Array.from(ALL_KNOWN_MODELS)}
         />
 
         <main className="flex-1 flex flex-col min-w-0 lg:ml-0">
@@ -110,7 +136,7 @@ function ChatInterface() {
                     <button
                       key={suggestion}
                       onClick={() => sendMessage(suggestion, [], model, visionModel, true, '', '')}
-                      className="text-left p-3 bg-card hover:bg-muted border border-border rounded-lg text-sm text-muted-foreground transition-colors"
+                      className="text-left p-3 bg-card/80 backdrop-blur-sm hover:bg-card border border-border/60 rounded-xl text-sm text-muted-foreground transition-all hover:shadow-md hover:-translate-y-0.5"
                     >
                       {suggestion}
                     </button>

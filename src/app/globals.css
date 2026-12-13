@@ -257,4 +257,57 @@
     -webkit-mask-composite: xor;
     mask-composite: exclude;
   }
+
+  /* Gemini-inspired ambient background */
+  .ambient-bg {
+    @apply fixed inset-0 -z-10 overflow-hidden;
+  }
+
+  .ambient-orb {
+    @apply absolute rounded-full blur-3xl opacity-20;
+    will-change: transform;
+  }
+
+  /* Animated shimmer for thinking/generating states */
+  .gemini-shimmer {
+    @apply relative overflow-hidden;
+  }
+
+  .gemini-shimmer::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.15) 50%,
+      transparent 100%
+    );
+    animation: shimmerSlide 2s ease-in-out infinite;
+  }
+
+  @keyframes shimmerSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(200%); }
+  }
+
+  /* Slow drift for ambient orbs */
+  .animate-drift-slow {
+    animation: driftSlow 20s ease-in-out infinite;
+  }
+
+  @keyframes driftSlow {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(30px, -20px) scale(1.05); }
+  }
+
+  /* Soft pulse for ambient orbs */
+  .animate-pulse-gentle {
+    animation: pulseGentle 8s ease-in-out infinite;
+  }
+
+  @keyframes pulseGentle {
+    0%, 100% { opacity: 0.15; }
+    50% { opacity: 0.25; }
+  }
 }

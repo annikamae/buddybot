@@ -19,7 +19,7 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     return (
       <div ref={ref} className={`relative inline-flex items-center ${className}`}>
         <div
-          className={`relative flex-shrink-0 rounded-full ${isBusy ? 'animate-glow-pulse' : ''}`}
+          className={`relative flex-shrink-0 rounded-full ${isBusy ? 'animate-glow-pulse gemini-shimmer' : ''}`}
           style={{ width: size, height: size }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

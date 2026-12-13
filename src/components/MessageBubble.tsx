@@ -34,10 +34,10 @@ export function MessageBubble({ message, isLast }: MessageBubbleProps) {
       {!isUser && <Avatar size={36} alt="Buddy" />}
 
       <div
-        className={`max-w-[75%] rounded-2xl px-4 py-3 ${
+        className={`max-w-[75%] rounded-2xl px-4 py-3 shadow-sm ${
           isUser
             ? 'bg-gradient-to-br from-primary to-accent text-primary-foreground rounded-br-md'
-            : 'bg-card border border-border text-card-foreground rounded-bl-md'
+            : 'bg-card/80 backdrop-blur-sm border border-border/60 text-card-foreground rounded-bl-md'
         }`}
       >
         {message.images && message.images.length > 0 && (

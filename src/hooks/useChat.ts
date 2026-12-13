@@ -92,6 +92,21 @@ export function useChat(options: UseChatOptions = {}) {
               try {
                 const data = JSON.parse(line.slice(6));
 
+                if (data.error) {
+                  setIsThinking(false);
+                  options.onError?.(data.error);
+                  assistantContent = assistantContent
+                    ? `${assistantContent}\n\nError: ${data.error}`
+                    : `Error: ${data.error}`;
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantId
+                        ? { ...m, content: assistantContent }
+                        : m
+                    )
+                  );
+                }
+
                 if (data.content) {
                   setIsThinking(false);
                   assistantContent += data.content;
