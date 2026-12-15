@@ -79,20 +79,21 @@ function ChatInterface() {
           animationDelay: '5s',
         }} />
       </div>
-      {/* Mobile header */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 glass border-b border-border/60">
-        <div className="flex items-center justify-between h-16 px-4">
+      <header className="fixed top-0 inset-x-0 z-30 glass border-b border-border/60">
+        <div className="flex items-center justify-between h-16 px-4 gap-3">
           <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 text-muted-foreground hover:text-primary transition-colors"
-            aria-label="Open menu"
+            onClick={() => setSidebarOpen((open) => !open)}
+            className="p-2 text-muted-foreground hover:text-primary transition-colors flex-shrink-0"
+            aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={sidebarOpen}
+            aria-controls="buddy-sidebar"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
 
-          <div className="flex items-center gap-3 flex-1 mx-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
             <Avatar size={32} alt="Buddy" thinking={isThinking} generating={isLoading && !isThinking} />
             <div className="flex-1 min-w-0">
               <h1 className="text-sm font-semibold text-foreground truncate">Buddy</h1>
@@ -104,7 +105,7 @@ function ChatInterface() {
         </div>
       </header>
 
-      <div className="flex flex-1 lg:pt-0 pt-16">
+      <div className="flex flex-1 min-h-0 pt-16">
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
@@ -115,7 +116,7 @@ function ChatInterface() {
           models={Array.from(ALL_KNOWN_MODELS)}
         />
 
-        <main className="flex-1 flex flex-col min-w-0 lg:ml-0">
+        <main className="flex-1 flex flex-col min-w-0">
           {/* Chat messages */}
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-6">
             {messages.length === 0 ? (

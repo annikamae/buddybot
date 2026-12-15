@@ -21,6 +21,23 @@ You have access to tools for website security header checks, GitHub repository a
 
 Be concise, practical, and security-focused. Use markdown for formatting. When referencing knowledge base content, cite the source cheat sheet.`;
 
+function inferWebsiteHeaderTarget(messages: Array<{ role: string; content?: unknown }>): string | null {
+  const latestUserMessage = [...messages].reverse().find((message) => message.role === 'user');
+  if (typeof latestUserMessage?.content !== 'string') return null;
+
+  const content = latestUserMessage.content;
+  const requestsHeaderCheck =
+    /\b(?:check|inspect|analy[sz]e|audit|review|test)\b[\s\S]{0,100}\b(?:security\s+)?headers?\b/i.test(content);
+  if (!requestsHeaderCheck) return null;
+
+  const target = content.match(
+    /(?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d{1,5})?(?:\/[^\s]*)?/i
+  )?.[0]?.replace(/[),.!?;]+$/, '');
+  if (!target) return null;
+
+  return /^https?:\/\//i.test(target) ? target : `https://${target}`;
+}
+
 export async function POST(request: NextRequest) {
   try {
     // Verify authentication
@@ -31,6 +48,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { messages, model, visionModel, useKnowledgeBase, githubUrl, websiteUrl } = body;
+    const headerCheckUrl = websiteUrl || inferWebsiteHeaderTarget(messages);
 
     // Validate model - use requested model or default
     const chatModel = model || 'llama-3.3-70b-versatile';
@@ -66,9 +84,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Website security check
-    if (websiteUrl) {
+    if (headerCheckUrl) {
       try {
-        const result = await checkHeaders(websiteUrl);
+        const result = await checkHeaders(headerCheckUrl);
         let websiteContext = `\n\n--- WEBSITE SECURITY CHECK: ${result.safeDisplayUrl} ---\n`;
         websiteContext += `HTTPS: ${result.https}\n`;
         websiteContext += `Status: ${result.statusCode}\n`;
@@ -117,7 +135,10 @@ export async function POST(request: NextRequest) {
     const readable = new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of streamChatWithFallback(formattedMessages, finalModel, { temperature: 0.2 })) {
+          for await (const chunk of streamChatWithFallback(formattedMessages, finalModel, {
+            temperature: 0.2,
+            requiresVision: hasImages,
+          })) {
             if (chunk.error) {
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: chunk.error })}\n\n`));
               controller.close();

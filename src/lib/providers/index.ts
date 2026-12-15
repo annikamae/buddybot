@@ -21,8 +21,12 @@ export async function getAllModels(): Promise<ModelInfo[]> {
     try {
       const models = await provider.listModels();
       allModels.push(...models);
-    } catch {
-      // Provider failed to list models, skip
+    } catch (error) {
+      console.error(
+        `[${provider.name}] Model discovery failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
     }
   }
   // Deduplicate by model ID, keeping first occurrence (higher priority provider)
@@ -34,76 +38,118 @@ export async function getAllModels(): Promise<ModelInfo[]> {
   });
 }
 
-export async function getAllAvailableModels(): Promise<{id: string, provider: string}[]> {
+export async function getAllAvailableModels(): Promise<{id: string, provider: string, supportsVision?: boolean}[]> {
   const models = await getAllModels();
-  return models.map(m => ({ id: m.id, provider: m.provider }));
-}
-
-export function findProviderForModel(model: string): ChatProvider | null {
-  for (const provider of providers) {
-    if (!provider.isAvailable()) continue;
-    const modelInfo = provider.models.find((m) => m.id === model);
-    if (modelInfo) return provider;
-  }
-  // If not in static list, try to match by provider name in model ID or just return first available
-  for (const provider of providers) {
-    if (!provider.isAvailable()) continue;
-    if (model.toLowerCase().includes(provider.name)) return provider;
-  }
-  return getProviders()[0] || null;
+  return models.map(({ id, provider, supportsVision }) => ({ id, provider, supportsVision }));
 }
 
 export async function* streamChatWithFallback(
   messages: ChatMessage[],
   requestedModel: string,
-  options?: { temperature?: number; maxTokens?: number }
+  options?: { temperature?: number; maxTokens?: number; requiresVision?: boolean }
 ): AsyncIterable<ChatCompletionChunk> {
   const available = getProviders();
   if (available.length === 0) {
-    yield { content: '', done: true, error: 'No LLM providers configured. Set GROQ_API_KEY or FREELLM_API_KEY/FREELLM_BASE_URL.' };
+    yield {
+      content: '',
+      done: true,
+      error: 'No LLM provider is configured. Set GROQ_API_KEY, or set both FREELLM_BASE_URL and FREELLM_API_KEY.',
+    };
     return;
   }
 
-  // Try to find the provider that has the requested model
-  let provider = findProviderForModel(requestedModel);
-
-  // If not found in any static list, try the first available provider
-  if (!provider && available.length > 0) {
-    provider = available[0];
-  }
-
-  // Build fallback chain: preferred provider first, then others
-  const fallbackChain: ChatProvider[] = provider
-    ? [provider, ...available.filter((p) => p !== provider)]
-    : available;
-
-  let lastError: Error | null = null;
-
-  for (const p of fallbackChain) {
+  const modelsByProvider = new Map<ChatProvider, ModelInfo[]>();
+  for (const provider of available) {
     try {
-      yield* p.streamChat(messages, requestedModel, options);
-      return; // Success - don't fall through
-    } catch (error: any) {
-      lastError = error;
-      const status = error.status || 0;
-      const errorMsg = error.message || String(error);
-
-      // Determine if we should fall back
-      const isModelNotFound = status === 404 || /model_not_found|does not exist|not found/i.test(errorMsg);
-      const isRateLimited = status === 429 || /rate.?limit|too many requests/i.test(errorMsg);
-      const isProviderUnavailable = status >= 500 || /unavailable|timeout|connection/i.test(errorMsg);
-
-      if (isModelNotFound || isRateLimited || isProviderUnavailable) {
-        console.warn(`[${p.name}] ${errorMsg} — falling back to next provider`);
-        continue; // Try next provider
-      }
-
-      // Non-retryable error (auth, bad request, etc.) - propagate
-      yield { content: '', done: true, error: `${p.name}: ${errorMsg}` };
-      return;
+      modelsByProvider.set(provider, await provider.listModels());
+    } catch (error) {
+      console.error(
+        `[${provider.name}] Unable to discover models: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      modelsByProvider.set(provider, provider.models);
     }
   }
 
-  // All providers exhausted
-  yield { content: '', done: true, error: `All providers failed. Last error: ${lastError?.message || 'Unknown error'}` };
+  const supportsRequest = (model: ModelInfo) =>
+    !options?.requiresVision || model.supportsVision === true;
+  const preferredProvider = available.find((provider) =>
+    modelsByProvider.get(provider)?.some(
+      (model) => model.id === requestedModel && supportsRequest(model)
+    )
+  );
+  const fallbackChain = preferredProvider
+    ? [preferredProvider, ...available.filter((provider) => provider !== preferredProvider)]
+    : available;
+
+  const failures: string[] = [];
+
+  for (const provider of fallbackChain) {
+    const compatibleModels = (modelsByProvider.get(provider) || provider.models).filter(supportsRequest);
+    const candidates = [
+      ...compatibleModels.filter((model) => model.id === requestedModel),
+      ...compatibleModels.filter((model) => model.id !== requestedModel),
+    ];
+
+    if (candidates.length === 0) {
+      failures.push(
+        options?.requiresVision
+          ? `${provider.name}: no vision-capable models are available`
+          : `${provider.name}: no models are available`
+      );
+      continue;
+    }
+
+    if (!candidates.some((model) => model.id === requestedModel)) {
+      console.warn(
+        `[${provider.name}] Requested model "${requestedModel}" is unavailable; trying "${candidates[0].id}".`
+      );
+    }
+
+    for (const candidate of candidates) {
+      let producedContent = false;
+      try {
+        for await (const chunk of provider.streamChat(messages, candidate.id, options)) {
+          if (chunk.content) producedContent = true;
+          yield chunk;
+        }
+        return;
+      } catch (error) {
+        const status =
+          typeof error === 'object' && error !== null && 'status' in error &&
+          typeof error.status === 'number'
+            ? error.status
+            : 0;
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const detail = `${provider.name} (${candidate.id}${status ? `, HTTP ${status}` : ''}): ${errorMessage}`;
+        failures.push(detail);
+        console.error(`[${provider.name}] Model "${candidate.id}" failed${status ? ` (HTTP ${status})` : ''}: ${errorMessage}`);
+
+        if (producedContent) {
+          yield { content: '', done: true, error: detail };
+          return;
+        }
+
+        const isModelNotFound =
+          status === 404 || /model_not_found|does not exist|model.{0,20}not found/i.test(errorMessage);
+        const isProviderUnavailable =
+          status === 429 ||
+          status >= 500 ||
+          /unavailable|timeout|connection|fetch failed|ECONN|ENOTFOUND|network/i.test(errorMessage);
+
+        if (isModelNotFound) continue;
+        if (isProviderUnavailable) break;
+        break;
+      }
+    }
+  }
+
+  yield {
+    content: '',
+    done: true,
+    error: failures.length
+      ? `No configured LLM provider could complete this request. ${failures.join('; ')}`
+      : 'No compatible models are available from the configured LLM providers.',
+  };
 }

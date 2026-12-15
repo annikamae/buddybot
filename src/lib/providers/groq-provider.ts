@@ -32,25 +32,21 @@ export class GroqProvider extends ChatProvider {
     if (!this.isAvailable()) return this.models;
     try {
       const discovered = await getClient().models.list();
-      const llamaModels = discovered.data
-        .filter((m) => m.id.includes('llama') || m.id.includes('mixtral') || m.id.includes('gemma'))
+      return discovered.data
+        .filter((m) => !/(whisper|audio|speech|embedding|moderation|guard|rerank|transcri)/i.test(m.id))
         .map((m) => ({
           id: m.id,
           provider: 'groq',
-          supportsVision: VISION_MODELS.includes(m.id as any),
+          supportsVision: VISION_MODELS.includes(m.id as (typeof VISION_MODELS)[number]) ||
+            /(vision|scout|maverick)/i.test(m.id),
         }))
         .sort((a, b) => a.id.localeCompare(b.id, undefined, { sensitivity: 'base' }));
-      // Merge discovered with known — discovered first, unknowns deduped
-      const seen = new Set<string>();
-      const merged: ModelInfo[] = [];
-      for (const m of [...llamaModels, ...this.models]) {
-        if (!seen.has(m.id)) {
-          seen.add(m.id);
-          merged.push(m);
-        }
-      }
-      return merged;
-    } catch {
+    } catch (error) {
+      console.warn(
+        `[${this.name}] Model discovery failed; using the static model list: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
       return this.models;
     }
   }
@@ -58,7 +54,7 @@ export class GroqProvider extends ChatProvider {
   async *streamChat(
     messages: ChatMessage[],
     model: string,
-    options?: { temperature?: number; maxTokens?: number }
+    options?: { temperature?: number; maxTokens?: number; requiresVision?: boolean }
   ): AsyncIterable<ChatCompletionChunk> {
     const stream = await getClient().chat.completions.create({
       model,

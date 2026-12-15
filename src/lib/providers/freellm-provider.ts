@@ -25,7 +25,10 @@ async function fetchWithAuth(path: string, options: RequestInit = {}): Promise<R
   const apiKey = getApiKey();
   if (!apiKey) throw new Error('FREELLM_API_KEY not configured');
 
-  const url = `${baseUrl.replace(/\/$/, '')}${path}`;
+  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
+  const apiRoot = normalizedBaseUrl.endsWith('/v1') ? normalizedBaseUrl : `${normalizedBaseUrl}/v1`;
+  const endpointPath = path.startsWith('/v1/') ? path.slice(3) : path;
+  const url = `${apiRoot}${endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`}`;
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -72,22 +75,18 @@ export class FreeLLMProvider extends ChatProvider {
           id: m.id,
           provider: 'freellm',
           description: m.description || `FreeLLM model: ${m.id}`,
+          supportsVision: Boolean(m.supportsVision || m.supports_vision || /vision/i.test(m.id)),
         }))
         .sort((a: ModelInfo, b: ModelInfo) => a.id.localeCompare(b.id, undefined, { sensitivity: 'base' }));
-
-      // Merge discovered with known static list
-      const seen = new Set<string>();
-      const merged: ModelInfo[] = [];
-      for (const m of [...discovered, ...this.models]) {
-        if (!seen.has(m.id)) {
-          seen.add(m.id);
-          merged.push(m);
-        }
-      }
-      cachedModels = merged;
+      cachedModels = discovered;
       modelsCacheTime = Date.now();
-      return merged;
-    } catch {
+      return discovered;
+    } catch (error) {
+      console.warn(
+        `[${this.name}] Model discovery failed; using the static model list: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
       return this.models;
     }
   }
@@ -95,7 +94,7 @@ export class FreeLLMProvider extends ChatProvider {
   async *streamChat(
     messages: ChatMessage[],
     model: string,
-    options?: { temperature?: number; maxTokens?: number }
+    options?: { temperature?: number; maxTokens?: number; requiresVision?: boolean }
   ): AsyncIterable<ChatCompletionChunk> {
     const response = await fetchWithAuth('/v1/chat/completions', {
       method: 'POST',

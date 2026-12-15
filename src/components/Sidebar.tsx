@@ -1,14 +1,21 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+
+interface AvailableModel {
+  id: string;
+  provider: string;
+  supportsVision?: boolean;
+}
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   model: string;
-  setModel: (model: string) => void;
+  setModel: Dispatch<SetStateAction<string>>;
   visionModel: string;
-  setVisionModel: (model: string) => void;
+  setVisionModel: Dispatch<SetStateAction<string>>;
   models: string[];
 }
 
@@ -32,7 +39,7 @@ export function Sidebar({
   const [modalLoading, setModalLoading] = useState(false);
   const [modalResult, setModalResult] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [discoveredModels, setDiscoveredModels] = useState<{id: string, provider: string}[]>([]);
+  const [discoveredModels, setDiscoveredModels] = useState<AvailableModel[]>([]);
   const [discoveringModels, setDiscoveringModels] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,7 +52,24 @@ export function Sidebar({
         const res = await fetch('/api/models');
         if (res.ok) {
           const data = await res.json();
-          setDiscoveredModels(data.models || []);
+          const availableModels: AvailableModel[] = Array.isArray(data.models) ? data.models : [];
+          setDiscoveredModels(availableModels);
+          const chatModel = availableModels.find((availableModel) => !availableModel.supportsVision);
+          const availableVisionModel = availableModels.find((availableModel) => availableModel.supportsVision);
+          if (chatModel) {
+            setModel((current) =>
+              availableModels.some((availableModel) => availableModel.id === current)
+                ? current
+                : chatModel.id
+            );
+          }
+          if (availableVisionModel) {
+            setVisionModel((current) =>
+              availableModels.some((availableModel) => availableModel.id === current && availableModel.supportsVision)
+                ? current
+                : availableVisionModel.id
+            );
+          }
         }
       } catch (error) {
         console.error('Failed to fetch models:', error);
@@ -54,7 +78,7 @@ export function Sidebar({
       }
     };
     fetchModels();
-  }, []);
+  }, [setModel, setVisionModel]);
 
   // Focus input when modal opens
   useEffect(() => {
@@ -279,10 +303,12 @@ export function Sidebar({
   if (!isOpen) return null;
 
   // Combine static and discovered models
-  const allModels = [
-    ...models,
-    ...discoveredModels.map(m => m.id).filter(m => !models.includes(m)),
-  ];
+  const allModels = discoveredModels.length
+    ? discoveredModels.map((availableModel) => availableModel.id)
+    : models;
+  const visionModels = discoveredModels.some((availableModel) => availableModel.supportsVision)
+    ? discoveredModels.filter((availableModel) => availableModel.supportsVision)
+    : null;
 
   return (
     <>
@@ -292,6 +318,7 @@ export function Sidebar({
         aria-hidden="true"
       />
       <aside
+        id="buddy-sidebar"
         className={`fixed lg:relative inset-y-0 left-0 z-50 w-72 bg-card border-r border-border transform transition-transform duration-300 flex flex-col ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
@@ -346,6 +373,7 @@ export function Sidebar({
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
               role="tab"
               aria-selected={activeTab === tab.id}
+              aria-label={tab.label}
               className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 activeTab === tab.id
                   ? 'bg-primary/10 text-primary'
@@ -398,8 +426,14 @@ export function Sidebar({
                     onChange={(e) => setVisionModel(e.target.value)}
                     className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
                   >
-                    <option value="llama-3.2-11b-vision-preview">llama-3.2-11b-vision-preview</option>
-                    <option value="llama-3.2-90b-vision-preview">llama-3.2-90b-vision-preview</option>
+                    {(visionModels || [
+                      { id: 'llama-3.2-11b-vision-preview', provider: 'groq' },
+                      { id: 'llama-3.2-90b-vision-preview', provider: 'groq' },
+                    ]).map((availableModel) => (
+                      <option key={availableModel.id} value={availableModel.id}>
+                        {availableModel.id}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

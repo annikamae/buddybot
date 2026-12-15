@@ -41,7 +41,7 @@ export abstract class ChatProvider {
   abstract streamChat(
     messages: ChatMessage[],
     model: string,
-    options?: { temperature?: number; maxTokens?: number }
+    options?: { temperature?: number; maxTokens?: number; requiresVision?: boolean }
   ): AsyncIterable<ChatCompletionChunk>;
 
   async listModels(): Promise<ModelInfo[]> {
