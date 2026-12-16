@@ -74,15 +74,34 @@ export async function* streamChatWithFallback(
 
   const supportsRequest = (model: ModelInfo) =>
     !options?.requiresVision || model.supportsVision === true;
-  const preferredProvider = available.find((provider) =>
+
+  // Find the provider that hosts the requested model. If no provider has it,
+  // surface a clear error instead of silently substituting another model.
+  const providerForRequestedModel = available.find((provider) =>
     modelsByProvider.get(provider)?.some(
       (model) => model.id === requestedModel && supportsRequest(model)
     )
   );
-  const fallbackChain = preferredProvider
-    ? [preferredProvider, ...available.filter((provider) => provider !== preferredProvider)]
-    : available;
 
+  if (!providerForRequestedModel) {
+    const allProviderErrors = available
+      .map((provider) => {
+      const models = modelsByProvider.get(provider) || provider.models;
+      const compatible = models.filter(supportsRequest);
+      return `${provider.name}: ${compatible.length ? compatible.map((m) => `"${m.id}"`).join(', ') : 'no compatible models'}`;
+      })
+      .join('; ');
+    yield {
+      content: '',
+      done: true,
+      error: `Requested model "${requestedModel}"${
+        options?.requiresVision ? ' (vision-capable)' : ''
+      } is not available from any configured provider. Available models: ${allProviderErrors}`,
+    };
+    return;
+  }
+
+  const fallbackChain = [providerForRequestedModel, ...available.filter((provider) => provider !== providerForRequestedModel)];
   const failures: string[] = [];
 
   for (const provider of fallbackChain) {
@@ -101,9 +120,10 @@ export async function* streamChatWithFallback(
       continue;
     }
 
-    if (!candidates.some((model) => model.id === requestedModel)) {
+    // Only fall back to a different model if the requested model is not on this provider
+    if (!candidates.some((model) => model.id === requestedModel) && provider !== providerForRequestedModel) {
       console.warn(
-        `[${provider.name}] Requested model "${requestedModel}" is unavailable; trying "${candidates[0].id}".`
+        `[${provider.name}] Requested model "${requestedModel}" is unavailable on this provider; trying "${candidates[0].id}".`
       );
     }
 

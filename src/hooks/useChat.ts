@@ -79,60 +79,134 @@ export function useChat(options: UseChatOptions = {}) {
         let assistantContent = '';
         let buffer = '';
 
+        // Parse SSE events robustly: split on double-newline boundaries,
+        // then handle each complete event (multiple `data:` lines, `event:`, `id:`, etc.).
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n\n');
-          buffer = lines.pop() || '';
 
+          // Split into complete SSE events separated by blank lines
+          const events = buffer.split(/\n\n+/);
+          buffer = events.pop() || '';
+
+          for (const rawEvent of events) {
+            const lines = rawEvent.split('\n').filter((l) => l.trim());
+            let dataStr = '';
+            let eventType = '';
+
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                dataStr += (dataStr ? '\n' : '') + line.slice(6);
+              } else if (line.startsWith('event: ')) {
+                eventType = line.slice(7);
+              } else if (line === 'data:') {
+                dataStr += (dataStr ? '\n' : '') + '';
+              }
+            }
+
+            if (!dataStr) continue;
+
+            try {
+              const data = JSON.parse(dataStr);
+
+              if (data.error) {
+                setIsThinking(false);
+                options.onError?.(data.error);
+                assistantContent = assistantContent
+                  ? `${assistantContent}\n\nError: ${data.error}`
+                  : `Error: ${data.error}`;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: assistantContent }
+                      : m
+                  )
+                );
+              }
+
+              if (data.content) {
+                setIsThinking(false);
+                assistantContent += data.content;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: assistantContent }
+                      : m
+                  )
+                );
+              }
+
+              if (data.done) {
+                if (data.toolResults && data.toolResults.length > 0) {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantId
+                        ? { ...m, display: data.toolResults.join(', ') }
+                        : m
+                    )
+                  );
+                }
+              }
+            } catch (e) {
+              console.error('Error parsing SSE chunk:', e);
+            }
+          }
+        }
+
+        // Process any remaining data in buffer
+        if (buffer.trim()) {
+          const lines = buffer.split('\n').filter((l) => l.trim());
+          let dataStr = '';
           for (const line of lines) {
             if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6));
-
-                if (data.error) {
-                  setIsThinking(false);
-                  options.onError?.(data.error);
-                  assistantContent = assistantContent
-                    ? `${assistantContent}\n\nError: ${data.error}`
-                    : `Error: ${data.error}`;
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, content: assistantContent }
-                        : m
-                    )
-                  );
-                }
-
-                if (data.content) {
-                  setIsThinking(false);
-                  assistantContent += data.content;
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, content: assistantContent }
-                        : m
-                    )
-                  );
-                }
-
-                if (data.done) {
-                  if (data.toolResults && data.toolResults.length > 0) {
-                    setMessages((prev) =>
-                      prev.map((m) =>
-                        m.id === assistantId
-                          ? { ...m, display: data.toolResults.join(', ') }
-                          : m
-                      )
-                    );
-                  }
-                }
-              } catch (e) {
-                console.error('Error parsing SSE chunk:', e);
+              dataStr += (dataStr ? '\n' : '') + line.slice(6);
+            } else if (line === 'data:') {
+              dataStr += (dataStr ? '\n' : '') + '';
+            }
+          }
+          if (dataStr) {
+            try {
+              const data = JSON.parse(dataStr);
+              if (data.error) {
+                setIsThinking(false);
+                options.onError?.(data.error);
+                assistantContent = assistantContent
+                  ? `${assistantContent}\n\nError: ${data.error}`
+                  : `Error: ${data.error}`;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: assistantContent }
+                      : m
+                  )
+                );
               }
+              if (data.content) {
+                setIsThinking(false);
+                assistantContent += data.content;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, content: assistantContent }
+                      : m
+                  )
+                );
+              }
+              if (data.done) {
+                if (data.toolResults && data.toolResults.length > 0) {
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantId
+                        ? { ...m, display: data.toolResults.join(', ') }
+                        : m
+                    )
+                  );
+                }
+              }
+            } catch (e) {
+              console.error('Error parsing SSE chunk:', e);
             }
           }
         }

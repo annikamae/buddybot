@@ -303,12 +303,9 @@ export function Sidebar({
   if (!isOpen) return null;
 
   // Combine static and discovered models
-  const allModels = discoveredModels.length
-    ? discoveredModels.map((availableModel) => availableModel.id)
-    : models;
-  const visionModels = discoveredModels.some((availableModel) => availableModel.supportsVision)
-    ? discoveredModels.filter((availableModel) => availableModel.supportsVision)
-    : null;
+  const allModels = discoveredModels.map((availableModel) => availableModel.id);
+  const chatModels = discoveredModels.filter((availableModel) => !availableModel.supportsVision);
+  const visionModels = discoveredModels.filter((availableModel) => availableModel.supportsVision);
 
   return (
     <>
@@ -401,14 +398,9 @@ export function Sidebar({
                     onChange={(e) => setModel(e.target.value)}
                     className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
                   >
-                    {allModels.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                        {discoveredModels.find(d => d.id === m) && (
-                          <>
-                            {' '}({discoveredModels.find(d => d.id === m)?.provider})
-                          </>
-                        )}
+                    {chatModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.id} ({m.provider})
                       </option>
                     ))}
                   </select>
@@ -426,12 +418,9 @@ export function Sidebar({
                     onChange={(e) => setVisionModel(e.target.value)}
                     className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
                   >
-                    {(visionModels || [
-                      { id: 'llama-3.2-11b-vision-preview', provider: 'groq' },
-                      { id: 'llama-3.2-90b-vision-preview', provider: 'groq' },
-                    ]).map((availableModel) => (
-                      <option key={availableModel.id} value={availableModel.id}>
-                        {availableModel.id}
+                    {visionModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.id} ({m.provider})
                       </option>
                     ))}
                   </select>

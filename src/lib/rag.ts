@@ -23,7 +23,9 @@ function loadKnowledgeBase(): KnowledgeChunk[] {
     return chunks;
   }
 
-  const files = fs.readdirSync(knowledgeDir).filter((f) => f.endsWith('.md'));
+  const files = fs
+    .readdirSync(knowledgeDir)
+    .filter((f) => f.endsWith('.md') || f.endsWith('.txt'));
 
   for (const file of files) {
     const filePath = path.join(knowledgeDir, file);
@@ -35,7 +37,7 @@ function loadKnowledgeBase(): KnowledgeChunk[] {
       const trimmed = section.trim();
       if (trimmed.length > 100) {
         chunks.push({
-          source: file.replace('.md', ''),
+          source: file.replace(/\.(md|txt)$/, ''),
           content: trimmed,
         });
       }
