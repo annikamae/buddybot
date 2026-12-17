@@ -1,9 +1,20 @@
 import { GitHubReviewResult } from '@/types';
 
 const GITHUB_API = 'https://api.github.com';
-const MAX_FILES = 50;
-const MAX_TOTAL_CHARS = 100000;
-const FILE_CHAR_LIMIT = 4000;
+const MAX_FILES = 30;
+const MAX_TOTAL_CHARS = 40000;
+const FILE_CHAR_LIMIT = 3000;
+
+const IGNORE_PATTERNS = [
+  /package-lock\.json$/,
+  /yarn\.lock$/,
+  /pnpm-lock\.yaml$/,
+  /Cargo\.lock$/,
+  /poetry\.lock$/,
+  /\.min\.(js|css)$/,
+  /\.map$/,
+  /\.svg$/,
+];
 
 const PRIORITY_EXTENSIONS = [
   '.md', '.txt', '.rst', '.py', '.js', '.ts', '.java', '.go', '.rs',
@@ -105,6 +116,7 @@ export async function fetchGitHubRepository(
   const allFiles = treeData.tree
     .filter((item: any) => item.type === 'blob')
     .map((item: any) => item.path)
+    .filter((path: string) => !IGNORE_PATTERNS.some((p) => p.test(path)))
     .sort((a: string, b: string) => getFilePriority(a) - getFilePriority(b))
     .slice(0, MAX_FILES);
 

@@ -60,7 +60,7 @@ export function MessageBubble({ message, isLast }: MessageBubbleProps) {
 
         <div
           className={`flex items-center gap-2 mt-2 text-xs ${
-            isUser ? 'text-primary' : 'text-muted-foreground'
+            isUser ? 'text-primary-foreground/70' : 'text-muted-foreground'
           }`}
         >
           <span>{time}</span>

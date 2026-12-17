@@ -8,6 +8,7 @@ import { MessageBubble } from '@/components/MessageBubble';
 import { ChatInput } from '@/components/ChatInput';
 import { Avatar } from '@/components/Avatar';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { QuickActionModals, QuickActionType } from '@/components/QuickActionModals';
 import { ALL_KNOWN_MODELS } from '@/lib/models';
 
 function ChatInterface() {
@@ -15,6 +16,7 @@ function ChatInterface() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [model, setModel] = useState('llama-3.3-70b-versatile');
   const [visionModel, setVisionModel] = useState('llama-3.2-11b-vision-preview');
+  const [activeModal, setActiveModal] = useState<QuickActionType | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -114,6 +116,10 @@ function ChatInterface() {
           visionModel={visionModel}
           setVisionModel={setVisionModel}
           models={Array.from(ALL_KNOWN_MODELS)}
+          onQuickAction={(type) => {
+            setActiveModal(type);
+            setSidebarOpen(false);
+          }}
         />
 
         <main className="flex-1 flex flex-col min-w-0">
@@ -127,21 +133,58 @@ function ChatInterface() {
                   Your cybersecurity assistant. Ask about vulnerabilities, secure coding,
                   threat modeling, or have me review code and repositories.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md w-full mx-auto">
-                  {[
-                    'How do I prevent SQL injection?',
-                    'Review this GitHub repo for security issues',
-                    'Check security headers for example.com',
-                    'Generate a SECURITY.md template',
-                  ].map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      onClick={() => sendMessage(suggestion, [], model, visionModel, true, '', '')}
-                      className="text-left p-3 bg-card/80 backdrop-blur-sm hover:bg-card border border-border/60 rounded-xl text-sm text-muted-foreground transition-all hover:shadow-md hover:-translate-y-0.5"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg w-full mx-auto">
+                  <button
+                    onClick={() => setActiveModal('github')}
+                    className="text-left p-4 bg-card/80 backdrop-blur-sm hover:bg-card border border-border/60 rounded-xl transition-all hover:shadow-md hover:-translate-y-0.5 group"
+                  >
+                    <div className="flex items-center gap-2 font-medium text-foreground mb-1 group-hover:text-primary transition-colors">
+                      <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                      </svg>
+                      Review GitHub Repo
+                    </div>
+                    <p className="text-xs text-muted-foreground">Scan public repository for vulnerabilities & secret leaks</p>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveModal('headers')}
+                    className="text-left p-4 bg-card/80 backdrop-blur-sm hover:bg-card border border-border/60 rounded-xl transition-all hover:shadow-md hover:-translate-y-0.5 group"
+                  >
+                    <div className="flex items-center gap-2 font-medium text-foreground mb-1 group-hover:text-primary transition-colors">
+                      <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                      </svg>
+                      Website Security Headers
+                    </div>
+                    <p className="text-xs text-muted-foreground">Audit CSP, HSTS, CORS, and HTTP security policies</p>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveModal('security-md')}
+                    className="text-left p-4 bg-card/80 backdrop-blur-sm hover:bg-card border border-border/60 rounded-xl transition-all hover:shadow-md hover:-translate-y-0.5 group"
+                  >
+                    <div className="flex items-center gap-2 font-medium text-foreground mb-1 group-hover:text-primary transition-colors">
+                      <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      Generate SECURITY.md
+                    </div>
+                    <p className="text-xs text-muted-foreground">Draft vulnerability disclosure & security policies</p>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveModal('dependabot')}
+                    className="text-left p-4 bg-card/80 backdrop-blur-sm hover:bg-card border border-border/60 rounded-xl transition-all hover:shadow-md hover:-translate-y-0.5 group"
+                  >
+                    <div className="flex items-center gap-2 font-medium text-foreground mb-1 group-hover:text-primary transition-colors">
+                      <svg className="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                      </svg>
+                      Dependabot & Security Config
+                    </div>
+                    <p className="text-xs text-muted-foreground">Configure automated dependency updates and scanning</p>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -169,6 +212,23 @@ function ChatInterface() {
             useKnowledgeBase={true}
             githubUrl=""
             websiteUrl=""
+          />
+
+          <QuickActionModals
+            isOpen={!!activeModal}
+            action={activeModal}
+            onClose={() => setActiveModal(null)}
+            onSubmit={(prompt, githubUrl, websiteUrl, attachments) => {
+              sendMessage(
+                prompt,
+                attachments || [],
+                model,
+                visionModel,
+                true,
+                githubUrl || '',
+                websiteUrl || ''
+              );
+            }}
           />
         </main>
       </div>

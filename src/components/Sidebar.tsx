@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
+import { QuickActionType } from './QuickActionModals';
+
 interface AvailableModel {
   id: string;
   provider: string;
@@ -17,6 +19,7 @@ interface SidebarProps {
   visionModel: string;
   setVisionModel: Dispatch<SetStateAction<string>>;
   models: string[];
+  onQuickAction: (type: QuickActionType) => void;
 }
 
 export function Sidebar({
@@ -27,22 +30,13 @@ export function Sidebar({
   visionModel,
   setVisionModel,
   models,
+  onQuickAction,
 }: SidebarProps) {
   const [activeTab, setActiveTab] = useState<'model' | 'tools' | 'account'>('model');
   const [showModelModal, setShowModelModal] = useState(false);
-  const [showSecurityMdModal, setShowSecurityMdModal] = useState(false);
-  const [showDependabotModal, setShowDependabotModal] = useState(false);
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [showHeadersModal, setShowHeadersModal] = useState(false);
-  const [modalGithubUrl, setModalGithubUrl] = useState('');
-  const [modalWebsiteUrl, setModalWebsiteUrl] = useState('');
-  const [modalLoading, setModalLoading] = useState(false);
-  const [modalResult, setModalResult] = useState<string | null>(null);
-  const [modalError, setModalError] = useState<string | null>(null);
   const [discoveredModels, setDiscoveredModels] = useState<AvailableModel[]>([]);
   const [discoveringModels, setDiscoveringModels] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // Fetch available models from providers on mount
   useEffect(() => {
@@ -80,165 +74,11 @@ export function Sidebar({
     fetchModels();
   }, [setModel, setVisionModel]);
 
-  // Focus input when modal opens
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [showSecurityMdModal, showDependabotModal, showReviewModal, showHeadersModal]);
-
-  const handleQuickAction = async (action: string) => {
-    setModalResult(null);
-    setModalError(null);
-    setModalLoading(true);
-
-    try {
-      let response: Response;
-      let prompt = '';
-
-      switch (action) {
-        case 'security-md':
-          prompt = `Generate a comprehensive SECURITY.md file for the GitHub repository at ${modalGithubUrl}. Include sections for: reporting security vulnerabilities, supported versions, security policies, and best practices. Make it tailored to this specific repository.`;
-          response = await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              messages: [{ role: 'user', content: prompt }],
-              model,
-              visionModel,
-              useKnowledgeBase: true,
-              githubUrl: modalGithubUrl,
-              websiteUrl: '',
-            }),
-          });
-          break;
-
-        case 'dependabot':
-          prompt = `Generate a dependabot.yml configuration file for the GitHub repository at ${modalGithubUrl}. Include appropriate update schedules for npm, pip, maven, gradle, github-actions, docker, and any other relevant ecosystems detected in the repository.`;
-          response = await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              messages: [{ role: 'user', content: prompt }],
-              model,
-              visionModel,
-              useKnowledgeBase: true,
-              githubUrl: modalGithubUrl,
-              websiteUrl: '',
-            }),
-          });
-          break;
-
-        case 'review':
-          prompt = `Perform a comprehensive security review of the GitHub repository at ${modalGithubUrl}. Analyze for: secrets/credentials, insecure dependencies, code injection vulnerabilities, authentication/authorization issues, insecure configurations, and OWASP Top 10 issues. Provide specific findings with file paths and line numbers where possible.`;
-          response = await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              messages: [{ role: 'user', content: prompt }],
-              model,
-              visionModel,
-              useKnowledgeBase: true,
-              githubUrl: modalGithubUrl,
-              websiteUrl: '',
-            }),
-          });
-          break;
-
-        case 'headers':
-          prompt = `Check the security headers for the website at ${modalWebsiteUrl}. Analyze all HTTP security headers and provide a security grade with recommendations for missing or misconfigured headers.`;
-          response = await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              messages: [{ role: 'user', content: prompt }],
-              model,
-              visionModel,
-              useKnowledgeBase: true,
-              githubUrl: '',
-              websiteUrl: modalWebsiteUrl,
-            }),
-          });
-          break;
-
-        default:
-          return;
-      }
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP ${response.status}`);
-      }
-
-      // Stream the response
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      let fullContent = '';
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\n');
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.content) {
-                  fullContent += data.content;
-                  setModalResult(fullContent);
-                }
-                if (data.error) {
-                  throw new Error(data.error);
-                }
-              } catch (e) {
-                // Ignore parse errors
-              }
-            }
-          }
-        }
-      }
-    } catch (error) {
-      setModalError(error instanceof Error ? error.message : 'Unknown error');
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
-  const openModal = (action: string) => {
-    setModalGithubUrl('');
-    setModalWebsiteUrl('');
-    setModalResult(null);
-    setModalError(null);
-    switch (action) {
-      case 'security-md':
-        setShowSecurityMdModal(true);
-        break;
-      case 'dependabot':
-        setShowDependabotModal(true);
-        break;
-      case 'review':
-        setShowReviewModal(true);
-        break;
-      case 'headers':
-        setShowHeadersModal(true);
-        break;
-      case 'models':
-        setShowModelModal(true);
-        break;
-    }
-  };
-
   const closeModals = () => {
     setShowModelModal(false);
-    setShowSecurityMdModal(false);
-    setShowDependabotModal(false);
-    setShowReviewModal(false);
-    setShowHeadersModal(false);
   };
 
-  const renderModal = (isOpen: boolean, title: string, children: React.ReactNode, showResult = false) => {
+  const renderModal = (isOpen: boolean, title: string, children: React.ReactNode) => {
     if (!isOpen) return null;
     return (
       <div
@@ -267,25 +107,6 @@ export function Sidebar({
           </div>
           <div className="p-4 overflow-y-auto flex-1">
             {children}
-            {showResult && modalResult && (
-              <div className="mt-4 p-4 bg-muted/50 border border-border rounded-lg max-h-96 overflow-y-auto">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium text-foreground">Result</h4>
-                  <button
-                    onClick={() => navigator.clipboard.writeText(modalResult || '')}
-                    className="text-xs text-primary hover:text-primary/80"
-                  >
-                    Copy
-                  </button>
-                </div>
-                <pre className="whitespace-pre-wrap text-sm text-foreground font-mono">{modalResult}</pre>
-              </div>
-            )}
-            {modalError && (
-              <div className="mt-4 p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive/400 text-sm">
-                {modalError}
-              </div>
-            )}
           </div>
           <div className="p-4 border-t border-border flex items-center justify-end gap-2">
             <button
@@ -427,7 +248,7 @@ export function Sidebar({
                 </div>
 
                 <button
-                  onClick={() => openModal('models')}
+                  onClick={() => setShowModelModal(true)}
                   className="w-full py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-lg text-sm font-medium transition-colors"
                 >
                   Discover All Models
@@ -456,25 +277,25 @@ export function Sidebar({
                   <h4 className="text-sm font-medium text-foreground mb-2">Quick Actions</h4>
                   <div className="space-y-2">
                     <button
-                      onClick={() => openModal('security-md')}
+                      onClick={() => onQuickAction('security-md')}
                       className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
                     >
                       Generate SECURITY.md
                     </button>
                     <button
-                      onClick={() => openModal('dependabot')}
+                      onClick={() => onQuickAction('dependabot')}
                       className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
                     >
                       Add Dependabot config
                     </button>
                     <button
-                      onClick={() => openModal('review')}
+                      onClick={() => onQuickAction('github')}
                       className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
                     >
                       Review repository
                     </button>
                     <button
-                      onClick={() => openModal('headers')}
+                      onClick={() => onQuickAction('headers')}
                       className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
                     >
                       Check website headers
@@ -520,134 +341,6 @@ export function Sidebar({
       </aside>
 
       {/* Modals */}
-      {renderModal(
-        showSecurityMdModal,
-        'Generate SECURITY.md',
-        (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Enter the GitHub repository URL to generate a tailored SECURITY.md file.
-            </p>
-            <label className="block">
-              <span className="block text-sm font-medium text-muted-foreground mb-1">Repository URL</span>
-              <input
-                ref={inputRef}
-                type="url"
-                value={modalGithubUrl}
-                onChange={(e) => setModalGithubUrl(e.target.value)}
-                placeholder="https://github.com/owner/repo"
-                className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
-                required
-              />
-            </label>
-            <button
-              onClick={() => handleQuickAction('security-md')}
-              disabled={modalLoading || !modalGithubUrl.trim()}
-              className="w-full py-2 bg-primary text-primary-foreground font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {modalLoading ? 'Generating...' : 'Generate SECURITY.md'}
-            </button>
-          </div>
-        ),
-        true
-      )}
-
-      {renderModal(
-        showDependabotModal,
-        'Add Dependabot Config',
-        (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Enter the GitHub repository URL to generate a dependabot.yml configuration.
-            </p>
-            <label className="block">
-              <span className="block text-sm font-medium text-muted-foreground mb-1">Repository URL</span>
-              <input
-                ref={inputRef}
-                type="url"
-                value={modalGithubUrl}
-                onChange={(e) => setModalGithubUrl(e.target.value)}
-                placeholder="https://github.com/owner/repo"
-                className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
-                required
-              />
-            </label>
-            <button
-              onClick={() => handleQuickAction('dependabot')}
-              disabled={modalLoading || !modalGithubUrl.trim()}
-              className="w-full py-2 bg-primary text-primary-foreground font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {modalLoading ? 'Generating...' : 'Generate dependabot.yml'}
-            </button>
-          </div>
-        ),
-        true
-      )}
-
-      {renderModal(
-        showReviewModal,
-        'Review Repository',
-        (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Enter the GitHub repository URL to perform a security review.
-            </p>
-            <label className="block">
-              <span className="block text-sm font-medium text-muted-foreground mb-1">Repository URL</span>
-              <input
-                ref={inputRef}
-                type="url"
-                value={modalGithubUrl}
-                onChange={(e) => setModalGithubUrl(e.target.value)}
-                placeholder="https://github.com/owner/repo"
-                className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
-                required
-              />
-            </label>
-            <button
-              onClick={() => handleQuickAction('review')}
-              disabled={modalLoading || !modalGithubUrl.trim()}
-              className="w-full py-2 bg-primary text-primary-foreground font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {modalLoading ? 'Reviewing...' : 'Start Security Review'}
-            </button>
-          </div>
-        ),
-        true
-      )}
-
-      {renderModal(
-        showHeadersModal,
-        'Check Website Headers',
-        (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Enter the website URL to check security headers.
-            </p>
-            <label className="block">
-              <span className="block text-sm font-medium text-muted-foreground mb-1">Website URL</span>
-              <input
-                ref={inputRef}
-                type="url"
-                value={modalWebsiteUrl}
-                onChange={(e) => setModalWebsiteUrl(e.target.value)}
-                placeholder="https://example.com"
-                className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
-                required
-              />
-            </label>
-            <button
-              onClick={() => handleQuickAction('headers')}
-              disabled={modalLoading || !modalWebsiteUrl.trim()}
-              className="w-full py-2 bg-primary text-primary-foreground font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {modalLoading ? 'Checking...' : 'Check Headers'}
-            </button>
-          </div>
-        ),
-        true
-      )}
-
       {renderModal(
         showModelModal,
         'Discovered Models',
