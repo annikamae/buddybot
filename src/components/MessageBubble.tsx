@@ -36,7 +36,7 @@ export function MessageBubble({ message, isLast }: MessageBubbleProps) {
       <div
         className={`max-w-[75%] rounded-2xl px-4 py-3 shadow-sm ${
           isUser
-            ? 'bg-gradient-to-br from-primary to-accent text-primary-foreground rounded-br-md'
+            ? 'user-bubble bg-gradient-to-br from-primary to-accent text-primary-foreground rounded-br-md'
             : 'bg-card/80 backdrop-blur-sm border border-border/60 text-card-foreground rounded-bl-md'
         }`}
       >
@@ -59,12 +59,12 @@ export function MessageBubble({ message, isLast }: MessageBubbleProps) {
         />
 
         <div
-          className={`flex items-center gap-2 mt-2 text-xs ${
-            isUser ? 'text-primary-foreground/70' : 'text-muted-foreground'
+          className={`bubble-meta flex flex-wrap items-center gap-x-2 mt-2 text-xs ${
+            isUser ? '' : 'text-muted-foreground'
           }`}
         >
           <span>{time}</span>
-          {message.display && <span>• {message.display}</span>}
+          {message.display && <span className="break-words">• {message.display}</span>}
         </div>
       </div>
 

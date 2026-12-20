@@ -114,6 +114,41 @@
     @apply text-accent;
   }
 
+  /* User bubbles sit on the primary gradient: reuse the foreground colour so
+     links, code and meta text keep contrast in both themes. */
+  .user-bubble .prose,
+  .user-bubble .prose strong,
+  .user-bubble .prose h1, .user-bubble .prose h2, .user-bubble .prose h3, .user-bubble .prose h4,
+  .user-bubble .prose blockquote,
+  .user-bubble .prose li::marker {
+    color: rgb(var(--primary-foreground));
+    border-color: rgb(var(--primary-foreground) / 0.5);
+  }
+
+  .user-bubble .prose a {
+    color: rgb(var(--primary-foreground));
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    word-break: break-all;
+  }
+
+  .user-bubble .prose code,
+  .user-bubble .prose pre code {
+    background: rgb(var(--primary-foreground) / 0.14);
+    color: rgb(var(--primary-foreground));
+  }
+
+  .user-bubble .prose pre {
+    background: rgb(var(--primary-foreground) / 0.12);
+    border-color: rgb(var(--primary-foreground) / 0.35);
+  }
+
+  .user-bubble .bubble-meta {
+    color: rgb(var(--primary-foreground));
+    opacity: 0.9;
+  }
+
   .animate-fade-in {
     animation: fadeIn 0.3s ease-out forwards;
     opacity: 0;

@@ -10,14 +10,37 @@ import { Avatar } from '@/components/Avatar';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { QuickActionModals, QuickActionType } from '@/components/QuickActionModals';
 import { ALL_KNOWN_MODELS } from '@/lib/models';
+import { DEFAULT_CHAT_MODEL, DEFAULT_VISION_MODEL, MODEL_STORAGE_KEY, migrateStoredSelection } from '@/lib/model-policy';
 
 function ChatInterface() {
   const { user, loading: authLoading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [model, setModel] = useState('llama-3.3-70b-versatile');
-  const [visionModel, setVisionModel] = useState('llama-3.2-11b-vision-preview');
+  const [model, setModel] = useState(DEFAULT_CHAT_MODEL);
+  const [visionModel, setVisionModel] = useState(DEFAULT_VISION_MODEL);
+  const [selectionLoaded, setSelectionLoaded] = useState(false);
   const [activeModal, setActiveModal] = useState<QuickActionType | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Migrate any persisted selection (drops blocked/stale IDs such as allam-2-7b).
+  useEffect(() => {
+    try {
+      const stored = migrateStoredSelection(localStorage.getItem(MODEL_STORAGE_KEY));
+      setModel(stored.model);
+      setVisionModel(stored.visionModel);
+    } catch {
+      // storage unavailable; keep defaults
+    }
+    setSelectionLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!selectionLoaded) return;
+    try {
+      localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify({ model, visionModel }));
+    } catch {
+      // ignore quota/private-mode errors
+    }
+  }, [model, visionModel, selectionLoaded]);
 
   const {
     messages,

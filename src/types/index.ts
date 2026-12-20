@@ -3,6 +3,7 @@ export interface Message {
   role: 'user' | 'assistant';
   content: string;
   display?: string;
+  isError?: boolean;
   images?: ImageData[];
   timestamp: number;
 }
@@ -65,3 +66,4 @@ export interface User {
   username: string;
   authenticated: boolean;
 }
+

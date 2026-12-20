@@ -1,10 +1,15 @@
-'use client';
+﻿'use client';
 
 import { useState, useCallback, useRef } from 'react';
 import { Message, ImageData } from '@/types';
 
 interface UseChatOptions {
   onError?: (error: string) => void;
+}
+
+function describeMeta(meta?: { provider: string; model: string; notices: string[] }): string {
+  if (!meta) return '';
+  return [`via ${meta.provider}/${meta.model}`, ...meta.notices].join(' · ');
 }
 
 export function useChat(options: UseChatOptions = {}) {
@@ -52,7 +57,7 @@ export function useChat(options: UseChatOptions = {}) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messages: [...messages, userMessage].map(m => ({
+            messages: [...messages.filter((m) => !m.isError && m.content.trim()), userMessage].map(m => ({
               role: m.role,
               content: m.content,
               images: m.images
@@ -120,7 +125,7 @@ export function useChat(options: UseChatOptions = {}) {
                 setMessages((prev) =>
                   prev.map((m) =>
                     m.id === assistantId
-                      ? { ...m, content: assistantContent }
+                      ? { ...m, content: assistantContent, isError: true }
                       : m
                   )
                 );
@@ -139,15 +144,9 @@ export function useChat(options: UseChatOptions = {}) {
               }
 
               if (data.done) {
-                if (data.toolResults && data.toolResults.length > 0) {
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, display: data.toolResults.join(', ') }
-                        : m
-                    )
-                  );
-                }
+                const notice = describeMeta(data.meta);
+                const display = [...(data.toolResults ?? []), notice].filter(Boolean).join(' · ');
+                if (display) setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, display } : m)));
               }
             } catch (e) {
               console.error('Error parsing SSE chunk:', e);
@@ -178,7 +177,7 @@ export function useChat(options: UseChatOptions = {}) {
                 setMessages((prev) =>
                   prev.map((m) =>
                     m.id === assistantId
-                      ? { ...m, content: assistantContent }
+                      ? { ...m, content: assistantContent, isError: true }
                       : m
                   )
                 );
@@ -195,15 +194,9 @@ export function useChat(options: UseChatOptions = {}) {
                 );
               }
               if (data.done) {
-                if (data.toolResults && data.toolResults.length > 0) {
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantId
-                        ? { ...m, display: data.toolResults.join(', ') }
-                        : m
-                    )
-                  );
-                }
+                const notice = describeMeta(data.meta);
+                const display = [...(data.toolResults ?? []), notice].filter(Boolean).join(' · ');
+                if (display) setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, display } : m)));
               }
             } catch (e) {
               console.error('Error parsing SSE chunk:', e);
@@ -216,7 +209,7 @@ export function useChat(options: UseChatOptions = {}) {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, content: `Error: ${error.message}` }
+                ? { ...m, content: `Error: ${error.message}`, isError: true }
                 : m
             )
           );
@@ -258,3 +251,6 @@ export function useChat(options: UseChatOptions = {}) {
     setMessages,
   };
 }
+
+
+

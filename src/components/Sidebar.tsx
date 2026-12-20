@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import { QuickActionType } from './QuickActionModals';
+import { sanitizeModelId, isChatEligible } from '@/lib/model-policy';
 
 interface AvailableModel {
   id: string;
@@ -48,22 +49,8 @@ export function Sidebar({
           const data = await res.json();
           const availableModels: AvailableModel[] = Array.isArray(data.models) ? data.models : [];
           setDiscoveredModels(availableModels);
-          const chatModel = availableModels.find((availableModel) => !availableModel.supportsVision);
-          const availableVisionModel = availableModels.find((availableModel) => availableModel.supportsVision);
-          if (chatModel) {
-            setModel((current) =>
-              availableModels.some((availableModel) => availableModel.id === current)
-                ? current
-                : chatModel.id
-            );
-          }
-          if (availableVisionModel) {
-            setVisionModel((current) =>
-              availableModels.some((availableModel) => availableModel.id === current && availableModel.supportsVision)
-                ? current
-                : availableVisionModel.id
-            );
-          }
+          setModel((current) => sanitizeModelId(current, availableModels));
+          setVisionModel((current) => sanitizeModelId(current, availableModels, { vision: true }));
         }
       } catch (error) {
         console.error('Failed to fetch models:', error);
@@ -124,9 +111,9 @@ export function Sidebar({
   if (!isOpen) return null;
 
   // Combine static and discovered models
-  const allModels = discoveredModels.map((availableModel) => availableModel.id);
-  const chatModels = discoveredModels.filter((availableModel) => !availableModel.supportsVision);
-  const visionModels = discoveredModels.filter((availableModel) => availableModel.supportsVision);
+  const allModels = discoveredModels.map((availableModel) => availableModel.id).filter(isChatEligible);
+  const chatModels = discoveredModels.filter((availableModel) => !availableModel.supportsVision && isChatEligible(availableModel.id));
+  const visionModels = discoveredModels.filter((availableModel) => availableModel.supportsVision && isChatEligible(availableModel.id));
 
   return (
     <>

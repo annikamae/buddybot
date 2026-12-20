@@ -4,6 +4,8 @@ import { getKnowledgeContext } from '@/lib/rag';
 import { checkHeaders } from '@/lib/url-validator';
 import { fetchGitHubRepository } from '@/lib/github';
 import { verifyAuth } from '@/lib/auth';
+import { sanitizeModelId } from '@/lib/model-policy';
+import { capText } from '@/lib/context-budget';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -46,8 +48,8 @@ export async function POST(request: NextRequest) {
     const headerCheckUrl = websiteUrl || inferWebsiteHeaderTarget(messages);
 
     // Validate model - use requested model or default
-    const chatModel = model || 'llama-3.3-70b-versatile';
-    const chosenVisionModel = visionModel || 'llama-3.2-11b-vision-preview';
+    const chatModel = sanitizeModelId(model);
+    const chosenVisionModel = sanitizeModelId(visionModel, undefined, { vision: true });
 
     // Build context from tools
     let context = '';
@@ -59,7 +61,7 @@ export async function POST(request: NextRequest) {
       if (lastUserMessage) {
         const kbContext = getKnowledgeContext(lastUserMessage.content);
         if (kbContext) {
-          context += `\n\n--- KNOWLEDGE BASE CONTEXT ---\n${kbContext}`;
+          context += `\n\n--- KNOWLEDGE BASE CONTEXT ---\n${capText(kbContext, 5000)}`;
         }
       }
     }
@@ -71,7 +73,7 @@ export async function POST(request: NextRequest) {
         let githubContext = `\n\n--- GITHUB REPOSITORY: ${result.owner}/${result.repository} (${result.branch}) ---\n`;
         githubContext += result.notes.join('\n');
         githubContext += '\n\nFiles:\n' + result.files.join('\n');
-        context += githubContext;
+        context += capText(githubContext, 18000);
         toolResults.push(`Reviewed ${result.files.length} files from ${result.owner}/${result.repository}`);
       } catch (error) {
         toolResults.push(`GitHub review failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -92,7 +94,7 @@ export async function POST(request: NextRequest) {
           websiteContext += `Details: ${JSON.stringify(result.headerDetails, null, 2)}\n`;
           if (result.redirectNote) websiteContext += result.redirectNote;
         }
-        context += websiteContext;
+        context += capText(websiteContext, 4000);
         toolResults.push(`Checked security headers for ${result.safeDisplayUrl}`);
       } catch (error) {
         toolResults.push(`Website check failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -102,7 +104,7 @@ export async function POST(request: NextRequest) {
     // Determine if any user message has images
     let hasImages = false;
     const formattedMessages: any[] = [
-      { role: 'system', content: SYSTEM_PROMPT + context },
+      { role: 'system', content: SYSTEM_PROMPT + capText(context, 24000) },
     ];
 
     for (const m of messages) {
@@ -143,7 +145,7 @@ export async function POST(request: NextRequest) {
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: chunk.content })}\n\n`));
             }
             if (chunk.done) {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true, toolResults })}\n\n`));
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true, toolResults, meta: chunk.meta })}\n\n`));
               controller.close();
               return;
             }

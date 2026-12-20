@@ -17,6 +17,8 @@ export interface ChatCompletionChunk {
   content: string;
   done?: boolean;
   error?: string;
+  // Which provider/model served the request, plus any fallback/truncation notices.
+  meta?: { provider: string; model: string; notices: string[] };
 }
 
 export interface ProviderConfig {

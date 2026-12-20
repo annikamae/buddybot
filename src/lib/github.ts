@@ -1,11 +1,17 @@
 import { GitHubReviewResult } from '@/types';
 
 const GITHUB_API = 'https://api.github.com';
-const MAX_FILES = 30;
-const MAX_TOTAL_CHARS = 40000;
-const FILE_CHAR_LIMIT = 3000;
+const MAX_FILES = 20;
+export const MAX_TOTAL_CHARS = 20000;
+export const FILE_CHAR_LIMIT = 2000;
 
-const IGNORE_PATTERNS = [
+export const IGNORE_PATTERNS = [
+  /(^|\/)(node_modules|dist|build|vendor|\.next|coverage|__pycache__)\//,
+  /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb|go\.sum|composer\.lock|Gemfile\.lock|uv\.lock)$/,
+  /\.lock$/,
+  /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|woff2?|ttf|eot|mp[34]|wav|exe|dll|so|bin|pyc|wasm|onnx|pt|ipynb|csv|parquet)$/i,
+  /\.(snap|d\.ts)$/,
+  /(^|\/)(generated|__generated__)\//,
   /package-lock\.json$/,
   /yarn\.lock$/,
   /pnpm-lock\.yaml$/,
@@ -88,6 +94,13 @@ async function fetchWithRetry(url: string, options: RequestInit = {}, retries = 
   throw new Error('GitHub API rate limited or unavailable');
 }
 
+export function selectRepoFiles(paths: string[]): string[] {
+  return paths
+    .filter((p) => !IGNORE_PATTERNS.some((re) => re.test(p)))
+    .sort((a, b) => getFilePriority(a) - getFilePriority(b))
+    .slice(0, MAX_FILES);
+}
+
 export async function fetchGitHubRepository(
   url: string
 ): Promise<GitHubReviewResult> {
@@ -113,12 +126,9 @@ export async function fetchGitHubRepository(
   }
 
   const treeData = await treeResponse.json();
-  const allFiles = treeData.tree
-    .filter((item: any) => item.type === 'blob')
-    .map((item: any) => item.path)
-    .filter((path: string) => !IGNORE_PATTERNS.some((p) => p.test(path)))
-    .sort((a: string, b: string) => getFilePriority(a) - getFilePriority(b))
-    .slice(0, MAX_FILES);
+  const allFiles = selectRepoFiles(
+    treeData.tree.filter((item: any) => item.type === 'blob').map((item: any) => item.path)
+  );
 
   const notes: string[] = [];
   const filesContent: string[] = [];
@@ -138,7 +148,8 @@ export async function fetchGitHubRepository(
       const fileData = await fileResponse.json();
       if (fileData.encoding === 'base64' && fileData.content) {
         const content = Buffer.from(fileData.content, 'base64').toString('utf-8');
-        const truncated = content.slice(0, FILE_CHAR_LIMIT);
+        const remaining = MAX_TOTAL_CHARS - totalChars;
+        const truncated = content.slice(0, Math.min(FILE_CHAR_LIMIT, remaining));
         const redacted = redactSecrets(truncated);
         filesContent.push(`\n--- ${filePath} ---\n${redacted}`);
         totalChars += redacted.length;
