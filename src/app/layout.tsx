@@ -5,9 +5,7 @@ export const metadata: Metadata = {
   title: 'Buddy — Security Assistant',
   description: 'Your cybersecurity AI assistant for code review, vulnerability analysis, and security best practices',
   icons: {
-    icon: '/buddy-logo.png',
-    shortcut: '/buddy-logo.png',
-    apple: '/buddy-logo.png',
+    icon: '/buddybot.svg',
   },
 };
 
@@ -15,13 +13,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FDFBF7' },
-    { media: '(prefers-color-scheme: dark)', color: '#111B2C' },
-  ],
+  themeColor: '#020A1A',
 };
 
-const themeScript = `(function(){try{var t=localStorage.getItem('buddy-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d);}catch(e){document.documentElement.classList.add('dark');}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem('buddy-theme');var d=t!=='light';document.documentElement.classList.toggle('dark',d);}catch(e){document.documentElement.classList.add('dark');}})();`;
 
 export default function RootLayout({
   children,
@@ -29,11 +24,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-screen bg-background text-foreground antialiased">
+      <body className="antialiased">
         {children}
       </body>
     </html>

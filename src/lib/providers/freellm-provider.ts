@@ -70,7 +70,8 @@ export class FreeLLMProvider extends ChatProvider {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       const discovered: ModelInfo[] = (data.data || [])
-        .filter((m: any) => m.id && typeof m.id === 'string')
+        // The gateway lists its whole catalogue and flags models that have no key.
+        .filter((m: any) => m.id && typeof m.id === 'string' && m.available !== false)
         .map((m: any) => ({
           id: m.id,
           provider: 'freellm',

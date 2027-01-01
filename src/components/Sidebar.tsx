@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-
+import { LogOut, X } from 'lucide-react';
+import { Avatar } from './Avatar';
+import { Modal } from './Modal';
 import { QuickActionType } from './QuickActionModals';
 import { sanitizeModelId, isChatEligible } from '@/lib/model-policy';
 
@@ -19,9 +21,23 @@ interface SidebarProps {
   setModel: Dispatch<SetStateAction<string>>;
   visionModel: string;
   setVisionModel: Dispatch<SetStateAction<string>>;
-  models: string[];
+  username: string;
+  onSignOut: () => void;
   onQuickAction: (type: QuickActionType) => void;
 }
+
+const TABS = [
+  { id: 'model', label: 'Models' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'account', label: 'Account' },
+] as const;
+
+const QUICK_ACTIONS: Array<{ id: QuickActionType; label: string }> = [
+  { id: 'github', label: 'Review repository' },
+  { id: 'headers', label: 'Check website headers' },
+  { id: 'security-md', label: 'Generate SECURITY.md' },
+  { id: 'dependabot', label: 'Add Dependabot config' },
+];
 
 export function Sidebar({
   isOpen,
@@ -30,341 +46,187 @@ export function Sidebar({
   setModel,
   visionModel,
   setVisionModel,
-  models,
+  username,
+  onSignOut,
   onQuickAction,
 }: SidebarProps) {
-  const [activeTab, setActiveTab] = useState<'model' | 'tools' | 'account'>('model');
-  const [showModelModal, setShowModelModal] = useState(false);
-  const [discoveredModels, setDiscoveredModels] = useState<AvailableModel[]>([]);
-  const [discoveringModels, setDiscoveringModels] = useState(false);
-  const modalRef = useRef<HTMLDivElement>(null);
+  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]['id']>('model');
+  const [showModels, setShowModels] = useState(false);
+  const [models, setModels] = useState<AvailableModel[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
 
-  // Fetch available models from providers on mount
   useEffect(() => {
     const fetchModels = async () => {
-      setDiscoveringModels(true);
       try {
         const res = await fetch('/api/models');
-        if (res.ok) {
-          const data = await res.json();
-          const availableModels: AvailableModel[] = Array.isArray(data.models) ? data.models : [];
-          setDiscoveredModels(availableModels);
-          setModel((current) => sanitizeModelId(current, availableModels));
-          setVisionModel((current) => sanitizeModelId(current, availableModels, { vision: true }));
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const available: AvailableModel[] = (Array.isArray(data.models) ? data.models : []).filter(
+          (m: AvailableModel) => isChatEligible(m.id)
+        );
+        setModels(available);
+        setModel((current) => sanitizeModelId(current, available));
+        setVisionModel((current) => sanitizeModelId(current, available, { vision: true }));
+        setStatus('ready');
       } catch (error) {
         console.error('Failed to fetch models:', error);
-      } finally {
-        setDiscoveringModels(false);
+        setStatus('failed');
       }
     };
     fetchModels();
   }, [setModel, setVisionModel]);
 
-  const closeModals = () => {
-    setShowModelModal(false);
-  };
+  useEffect(() => {
+    if (!isOpen || showModels) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, showModels, onClose]);
 
-  const renderModal = (isOpen: boolean, title: string, children: React.ReactNode) => {
-    if (!isOpen) return null;
-    return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-        onClick={closeModals}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
+  const modelSelect = (
+    id: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    options: AvailableModel[]
+  ) => (
+    <div>
+      <label htmlFor={id} className="field-label">{label}</label>
+      <select
+        id={id}
+        value={options.length ? value : ''}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={options.length === 0}
+        className="field disabled:opacity-60"
       >
-        <div
-          ref={modalRef}
-          className="w-full max-w-2xl max-h-[80vh] bg-card border border-border rounded-xl overflow-hidden flex flex-col"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between p-4 border-b border-border">
-            <h3 id="modal-title" className="text-lg font-semibold text-foreground">{title}</h3>
-            <button
-              onClick={closeModals}
-              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Close"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <div className="p-4 overflow-y-auto flex-1">
-            {children}
-          </div>
-          <div className="p-4 border-t border-border flex items-center justify-end gap-2">
-            <button
-              onClick={closeModals}
-              className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/50 rounded-lg transition-colors"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  if (!isOpen) return null;
-
-  // Combine static and discovered models
-  const allModels = discoveredModels.map((availableModel) => availableModel.id).filter(isChatEligible);
-  const chatModels = discoveredModels.filter((availableModel) => !availableModel.supportsVision && isChatEligible(availableModel.id));
-  const visionModels = discoveredModels.filter((availableModel) => availableModel.supportsVision && isChatEligible(availableModel.id));
+        {options.length === 0 && (
+          <option value="">{status === 'loading' ? 'Loading models…' : 'None available'}</option>
+        )}
+        {options.map((m) => (
+          <option key={m.id} value={m.id}>{m.id} ({m.provider})</option>
+        ))}
+      </select>
+    </div>
+  );
 
   return (
     <>
       <div
-        className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+        className={`fixed inset-0 z-[55] backdrop-blur-[5px] transition-opacity duration-300 ${
+          isOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        style={{ background: 'var(--scrim)' }}
         onClick={onClose}
         aria-hidden="true"
       />
       <aside
         id="buddy-sidebar"
-        className={`fixed lg:relative inset-y-0 left-0 z-50 w-72 bg-card border-r border-border transform transition-transform duration-300 flex flex-col ${
-          isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        aria-label="Settings and tools"
+        className={`glass fixed bottom-4 right-4 top-4 z-[60] flex w-[min(92vw,380px)] flex-col overflow-hidden rounded-[26px] transition-[transform,visibility] duration-[380ms] ease-out-expo ${
+          isOpen ? 'visible translate-x-0' : 'invisible translate-x-[calc(100%+28px)]'
         }`}
       >
-        {/* Header */}
-        <div className="p-4 border-b border-border flex items-center gap-3">
-          <img
-            src="/buddy-logo.png"
-            alt="Buddy logo"
-            width={32}
-            height={32}
-            className="rounded-lg"
-            draggable={false}
-          />
-          <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-semibold text-foreground truncate">Buddy</h1>
-            <p className="text-xs text-muted-foreground">Security Assistant</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="lg:hidden p-1 text-muted-foreground hover:text-foreground transition-colors"
-            aria-label="Close sidebar"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+        <div className="flex items-center gap-3 border-b border-line/15 px-5 py-4">
+          <Avatar size={32} />
+          <p className="flex-1 text-[15px] font-semibold">BuddyBot</p>
+          <button type="button" onClick={onClose} className="glass-btn h-9 w-9 flex-none p-0" aria-label="Close menu">
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex border-b border-border px-2 py-1" role="tablist">
-          {[
-            { id: 'model', label: 'Models', icon: (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-              </svg>
-            )},
-            { id: 'tools', label: 'Tools', icon: (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            )},
-            { id: 'account', label: 'Account', icon: (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            )},
-          ].map((tab) => (
+        <div className="flex gap-2 px-5 pt-4" role="tablist" aria-label="Menu sections">
+          {TABS.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
+              type="button"
+              id={`tab-${tab.id}`}
               role="tab"
               aria-selected={activeTab === tab.id}
-              aria-label={tab.label}
-              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
+              aria-controls="sidebar-panel"
+              onClick={() => setActiveTab(tab.id)}
+              className={`glass-btn flex-1 ${activeTab === tab.id ? 'glass-btn-primary' : ''}`}
             >
-              {tab.icon}
-              <span className="hidden sm:inline">{tab.label}</span>
+              {tab.label}
             </button>
           ))}
-        </nav>
+        </div>
 
-        {/* Tab Panels */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
-          {/* Models Tab */}
+        <div
+          id="sidebar-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+          className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5"
+        >
           {activeTab === 'model' && (
-            <div role="tabpanel" id="model-panel">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">
-                    Chat Model
-                  </label>
-                  <select
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
-                  >
-                    {chatModels.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id} ({m.provider})
-                      </option>
-                    ))}
-                  </select>
-                  {discoveringModels && (
-                    <p className="text-xs text-primary mt-1">Discovering models...</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">
-                    Vision Model
-                  </label>
-                  <select
-                    value={visionModel}
-                    onChange={(e) => setVisionModel(e.target.value)}
-                    className="w-full px-3 py-2 bg-card border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent appearance-none"
-                  >
-                    {visionModels.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id} ({m.provider})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  onClick={() => setShowModelModal(true)}
-                  className="w-full py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-lg text-sm font-medium transition-colors"
-                >
-                  Discover All Models
-                </button>
-              </div>
-            </div>
+            <>
+              {modelSelect('chat-model', 'Chat model', model, setModel, models.filter((m) => !m.supportsVision))}
+              {modelSelect('vision-model', 'Vision model', visionModel, setVisionModel, models.filter((m) => m.supportsVision))}
+              {status === 'failed' && (
+                <p className="text-sm text-destructive">Couldn’t load the model list. Reload the page to try again.</p>
+              )}
+              <button type="button" onClick={() => setShowModels(true)} className="glass-btn w-full">
+                View all models
+              </button>
+            </>
           )}
 
-          {/* Tools Tab */}
           {activeTab === 'tools' && (
-            <div role="tabpanel" id="tools-panel">
-              <div className="space-y-4">
-                <div className="p-3 bg-muted/20 border border-border rounded-lg">
-                  <p className="text-sm text-muted-foreground mb-3">
-                    Attach files (text, code, images up to 8MB each, 20MB total) using the paperclip icon in the chat input.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                    <span>📄 Text/Code</span>
-                    <span>🖼️ Images</span>
-                    <span>📁 Max 8MB/file</span>
-                    <span>📦 Max 20MB total</span>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-muted/20 border border-border rounded-lg">
-                  <h4 className="text-sm font-medium text-foreground mb-2">Quick Actions</h4>
-                  <div className="space-y-2">
-                    <button
-                      onClick={() => onQuickAction('security-md')}
-                      className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
-                    >
-                      Generate SECURITY.md
-                    </button>
-                    <button
-                      onClick={() => onQuickAction('dependabot')}
-                      className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
-                    >
-                      Add Dependabot config
-                    </button>
-                    <button
-                      onClick={() => onQuickAction('github')}
-                      className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
-                    >
-                      Review repository
-                    </button>
-                    <button
-                      onClick={() => onQuickAction('headers')}
-                      className="w-full text-left p-2 bg-card hover:bg-muted rounded-lg text-sm text-foreground transition-colors"
-                    >
-                      Check website headers
-                    </button>
-                  </div>
-                </div>
+            <>
+              <div className="flex flex-col gap-2">
+                {QUICK_ACTIONS.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    onClick={() => onQuickAction(action.id)}
+                    className="glass-btn w-full justify-start py-3"
+                  >
+                    {action.label}
+                  </button>
+                ))}
               </div>
-            </div>
+              <p className="panel p-4 text-sm text-muted-foreground">
+                Attach text, code or up to 3 images with the paperclip in the chat box. 8MB per file, 20MB in total.
+              </p>
+            </>
           )}
 
-          {/* Account Tab */}
           {activeTab === 'account' && (
-            <div role="tabpanel" id="account-panel">
-              <div className="space-y-4">
-                <div className="p-3 bg-muted/20 border border-border rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0">
-                      <img
-                        src="/buddy-logo.png"
-                        alt="Buddy"
-                        width={32}
-                        height={32}
-                        className="rounded-lg"
-                        draggable={false}
-                      />
-                    </div>
-                    <div>
-                      <p className="font-medium text-foreground">Pilot tester</p>
-                      <p className="text-xs text-muted-foreground">BuddyBot v1.0 — Security Pilot</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-border">
-                  <p className="text-xs text-muted-foreground text-center">
-                    BuddyBot v1.0 — Security Pilot
-                  </p>
-                </div>
+            <>
+              <div className="panel p-4">
+                <p className="font-medium">{username}</p>
+                <p className="text-xs text-muted-foreground">BuddyBot v2.0 · Security pilot</p>
               </div>
-            </div>
+              <button type="button" onClick={onSignOut} className="glass-btn w-full">
+                <LogOut size={15} aria-hidden="true" />
+                Sign out
+              </button>
+              <p className="text-xs text-muted-foreground">
+                Your conversation is saved in this browser only. Signing out clears it.
+              </p>
+            </>
           )}
         </div>
       </aside>
 
-      {/* Modals */}
-      {renderModal(
-        showModelModal,
-        'Discovered Models',
-        (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Models discovered from configured providers (Groq + FreeLLM).
+      {showModels && (
+        <Modal title="Available models" onClose={() => setShowModels(false)}>
+          {models.length > 0 ? (
+            <ul className="space-y-2 overflow-y-auto overscroll-contain pr-1">
+              {models.map((m) => (
+                <li key={m.id} className="panel flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="min-w-0 break-all font-mono text-[13px]">{m.id}</span>
+                  <span className="flex-none text-xs text-muted-foreground">
+                    {m.provider}{m.supportsVision ? ' · vision' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              {status === 'loading' ? 'Loading models…' : 'No models found. Check that a provider key is configured.'}
             </p>
-            {discoveringModels ? (
-              <div className="flex items-center justify-center py-8">
-                <svg className="animate-spin h-6 w-6 text-primary" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-              </div>
-            ) : discoveredModels.length > 0 ? (
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {discoveredModels.map((m) => (
-                  <div
-                    key={m.id}
-                    className="p-3 bg-card border border-border rounded-lg flex items-center justify-between"
-                  >
-                    <div>
-                      <p className="font-mono text-sm text-foreground">{m.id}</p>
-                      <p className="text-xs text-muted-foreground capitalize">{m.provider}</p>
-                    </div>
-                    <span className="px-2 py-0.5 text-xs bg-primary/10 text-primary rounded-full">
-                      {m.provider}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground text-center py-8">No models discovered</p>
-            )}
-          </div>
-        )
+          )}
+        </Modal>
       )}
     </>
   );

@@ -1,6 +1,8 @@
 import { GitHubReviewResult } from '@/types';
 
 const GITHUB_API = 'https://api.github.com';
+const GITHUB_RAW = 'https://raw.githubusercontent.com';
+const REQUEST_TIMEOUT_MS = 10000;
 const MAX_FILES = 20;
 export const MAX_TOTAL_CHARS = 20000;
 export const FILE_CHAR_LIMIT = 2000;
@@ -67,31 +69,32 @@ function getFilePriority(filepath: string): number {
   return 100;
 }
 
-async function fetchWithRetry(url: string, options: RequestInit = {}, retries = 3): Promise<Response> {
-  for (let i = 0; i < retries; i++) {
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        'Accept': 'application/vnd.github.v3+json',
-        'User-Agent': 'BuddyBot/1.0',
-        ...options.headers,
-      },
-    });
+async function fetchWithTimeout(url: string, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(url, {
+    headers: { 'User-Agent': 'BuddyBot/2.0', ...headers },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+}
 
-    if (response.ok || response.status !== 403) {
-      return response;
-    }
+export interface RepoTarget {
+  owner: string;
+  repo: string;
+  // "HEAD" means the repository's default branch, whatever it is called.
+  ref: string;
+  path: string;
+}
 
-    // Rate limited, wait and retry
-    const resetTime = response.headers.get('X-RateLimit-Reset');
-    if (resetTime) {
-      const waitMs = Math.max(0, (parseInt(resetTime, 10) * 1000) - Date.now()) + 1000;
-      await new Promise((r) => setTimeout(r, Math.min(waitMs, 60000)));
-    } else {
-      await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
-    }
+// Accepts https://github.com/owner/repo[.git][/tree|blob/branch[/path]]
+export function parseGitHubUrl(url: string): RepoTarget {
+  const match = url
+    .trim()
+    .replace(/[?#].*$/, '')
+    .match(/^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^/]+)(?:\/(.+?))?)?\/*$/i);
+  if (!match) {
+    throw new Error('Invalid GitHub repository URL. Use format: https://github.com/owner/repo[/tree/branch[/path]]');
   }
-  throw new Error('GitHub API rate limited or unavailable');
+  const [, owner, repo, ref, path] = match;
+  return { owner, repo, ref: ref ? decodeURIComponent(ref) : 'HEAD', path: path ? decodeURIComponent(path) : '' };
 }
 
 export function selectRepoFiles(paths: string[]): string[] {
@@ -104,69 +107,68 @@ export function selectRepoFiles(paths: string[]): string[] {
 export async function fetchGitHubRepository(
   url: string
 ): Promise<GitHubReviewResult> {
-  // Parse URL: https://github.com/owner/repo/tree/branch/path
-  const match = url.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)(?:\/tree\/([^\/]+))?(?:\/(.+))?/);
-  if (!match) {
-    throw new Error('Invalid GitHub repository URL. Use format: https://github.com/owner/repo[/tree/branch[/path]]');
-  }
+  const { owner, repo, ref, path } = parseGitHubUrl(url);
 
-  const [, owner, repo, branch = 'main', path = ''] = match;
-  const apiPath = path ? `repos/${owner}/${repo}/contents/${encodeURIComponent(path)}` : `repos/${owner}/${repo}/contents`;
-  const branchParam = branch !== 'main' ? `?ref=${encodeURIComponent(branch)}` : '';
-
-  // Get repository tree to find all files
-  const treeUrl = `${GITHUB_API}/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
-  const treeResponse = await fetchWithRetry(treeUrl);
+  // One API call for the file list. File contents come from the raw host, which
+  // does not count against the 60 requests/hour unauthenticated API limit.
+  const treeResponse = await fetchWithTimeout(
+    `${GITHUB_API}/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+    { Accept: 'application/vnd.github.v3+json' }
+  );
 
   if (!treeResponse.ok) {
-    if (treeResponse.status === 404) {
-      throw new Error('Repository not found or not public');
+    if (treeResponse.status === 404) throw new Error('Repository or branch not found, or not public');
+    if (treeResponse.status === 409) throw new Error('Repository is empty');
+    if (treeResponse.status === 403 || treeResponse.status === 429) {
+      throw new Error('GitHub rate limit reached. Try again later.');
     }
     throw new Error(`GitHub API error: ${treeResponse.status}`);
   }
 
   const treeData = await treeResponse.json();
-  const allFiles = selectRepoFiles(
-    treeData.tree.filter((item: any) => item.type === 'blob').map((item: any) => item.path)
+  const paths: string[] = treeData.tree
+    .filter((item: any) => item.type === 'blob')
+    .map((item: any) => item.path)
+    .filter((p: string) => !path || p === path || p.startsWith(`${path}/`));
+  const selected = selectRepoFiles(paths);
+
+  const contents = await Promise.all(
+    selected.map(async (filePath) => {
+      try {
+        const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+        const response = await fetchWithTimeout(`${GITHUB_RAW}/${owner}/${repo}/${encodeURIComponent(ref)}/${encodedPath}`);
+        return response.ok ? await response.text() : null;
+      } catch {
+        return null; // Skip files that can't be fetched
+      }
+    })
   );
 
-  const notes: string[] = [];
+  const notes: string[] = [`Sampled ${selected.length} of ${paths.length} files.`];
   const filesContent: string[] = [];
   let totalChars = 0;
 
-  for (const filePath of allFiles) {
+  for (let i = 0; i < selected.length; i++) {
+    const content = contents[i];
+    if (content === null) continue;
     if (totalChars >= MAX_TOTAL_CHARS) {
-      notes.push(`Stopped at ${MAX_TOTAL_CHARS} character limit (${allFiles.length} files available)`);
+      notes.push(`Stopped at ${MAX_TOTAL_CHARS} character limit`);
       break;
     }
-
-    const fileUrl = `${GITHUB_API}/repos/${owner}/${repo}/contents/${encodeURIComponent(filePath)}${branchParam}`;
-    try {
-      const fileResponse = await fetchWithRetry(fileUrl);
-      if (!fileResponse.ok) continue;
-
-      const fileData = await fileResponse.json();
-      if (fileData.encoding === 'base64' && fileData.content) {
-        const content = Buffer.from(fileData.content, 'base64').toString('utf-8');
-        const remaining = MAX_TOTAL_CHARS - totalChars;
-        const truncated = content.slice(0, Math.min(FILE_CHAR_LIMIT, remaining));
-        const redacted = redactSecrets(truncated);
-        filesContent.push(`\n--- ${filePath} ---\n${redacted}`);
-        totalChars += redacted.length;
-      }
-    } catch {
-      // Skip files that can't be fetched
-    }
+    // Redact before truncating so a secret cut in half can't slip past the patterns.
+    const text = redactSecrets(content).slice(0, Math.min(FILE_CHAR_LIMIT, MAX_TOTAL_CHARS - totalChars));
+    filesContent.push(`\n--- ${selected[i]} ---\n${text}`);
+    totalChars += text.length;
   }
 
   if (filesContent.length === 0) {
-    notes.push('No readable files found in repository');
+    throw new Error('No readable files found in repository');
   }
 
   return {
     owner,
     repository: repo,
-    branch,
+    branch: ref === 'HEAD' ? 'default branch' : ref,
     files: filesContent,
     notes,
   };

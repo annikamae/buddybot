@@ -17,6 +17,7 @@ const BLOCKED_MODEL_PATTERNS: RegExp[] = [
 // Best-first preference used whenever the requested model is unavailable.
 const PREFERRED_CHAT_MODELS: RegExp[] = [
   /^llama-3\.3-70b/i,
+  /^auto$/i, // FreeLLM gateway's own router: picks a model that works right now
   /gpt-oss-120b/i,
   /qwen.*(32b|27b|3\.\d)/i,
   /^llama-3\.1-70b/i,

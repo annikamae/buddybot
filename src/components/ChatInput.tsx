@@ -1,283 +1,192 @@
 'use client';
 
-import { useState, useRef, useCallback, FormEvent, ChangeEvent } from 'react';
-import { ImageData } from '@/types';
+import { useState, useRef, useEffect, FormEvent, ChangeEvent, KeyboardEvent } from 'react';
+import { FileText, Paperclip, Send, SlidersHorizontal, Square, X } from 'lucide-react';
+import { ImageData, TextAttachment } from '@/types';
+import { MAX_IMAGES, processUploads } from '@/lib/attachments';
 
 interface ChatInputProps {
   onSend: (
     content: string,
     images: ImageData[],
-    model: string,
-    visionModel: string,
     useKnowledgeBase: boolean,
     githubUrl: string,
-    websiteUrl: string
+    websiteUrl: string,
+    files: TextAttachment[]
   ) => void;
   onStop: () => void;
   isLoading: boolean;
-  isThinking: boolean;
-  model: string;
-  visionModel: string;
-  useKnowledgeBase: boolean;
-  githubUrl: string;
-  websiteUrl: string;
-  disabled?: boolean;
 }
 
-export function ChatInput({
-  onSend,
-  onStop,
-  isLoading,
-  isThinking,
-  model,
-  visionModel,
-  useKnowledgeBase,
-  githubUrl,
-  websiteUrl,
-  disabled,
-}: ChatInputProps) {
+export function ChatInput({ onSend, onStop, isLoading }: ChatInputProps) {
   const [content, setContent] = useState('');
   const [images, setImages] = useState<ImageData[]>([]);
+  const [files, setFiles] = useState<TextAttachment[]>([]);
+  const [notices, setNotices] = useState<string[]>([]);
   const [showTools, setShowTools] = useState(false);
-  const [githubUrlInput, setGithubUrlInput] = useState(githubUrl);
-  const [websiteUrlInput, setWebsiteUrlInput] = useState(websiteUrl);
-  const [useKnowledgeBaseInput, setUseKnowledgeBaseInput] = useState(useKnowledgeBase);
+  const [githubUrl, setGithubUrl] = useState('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const [useKnowledgeBase, setUseKnowledgeBase] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleFileChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    const newImages: ImageData[] = [];
+  // Grow with the text, and shrink back once the message is sent.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [content]);
 
-    for (const file of files) {
-      if (file.type.startsWith('image/') && images.length + newImages.length < 3) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const base64 = event.target?.result as string;
-          newImages.push({
-            name: file.name,
-            mime: file.type,
-            data: base64.split(',')[1] || '',
-          });
-          if (newImages.length === files.filter((f) => f.type.startsWith('image/')).length) {
-            setImages((prev) => [...prev, ...newImages]);
-          }
-        };
-        reader.readAsDataURL(file);
-      }
-    }
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files || []);
     e.target.value = '';
-  }, [images.length]);
+    if (picked.length === 0) return;
+    const result = await processUploads(picked, MAX_IMAGES - images.length);
+    setImages((prev) => [...prev, ...result.images].slice(0, MAX_IMAGES));
+    setFiles((prev) => [...prev, ...result.files]);
+    setNotices(result.errors);
+  };
 
-  const removeImage = useCallback((index: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== index));
-  }, []);
+  const canSend = !isLoading && (content.trim() !== '' || images.length > 0 || files.length > 0);
 
-  const handleSubmit = useCallback(
-    (e: FormEvent) => {
-      e.preventDefault();
-      if ((content.trim() || images.length > 0) && !isLoading) {
-        onSend(content, images, model, visionModel, useKnowledgeBaseInput, githubUrlInput, websiteUrlInput);
-        setContent('');
-        setImages([]);
-      }
-    },
-    [content, images, isLoading, onSend, model, visionModel, useKnowledgeBaseInput, githubUrlInput, websiteUrlInput]
-  );
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!canSend) return;
+    const text = content.trim() || `Review the attached ${files.length > 0 ? 'files' : 'images'} for security issues.`;
+    onSend(text, images, useKnowledgeBase, githubUrl.trim(), websiteUrl.trim(), files);
+    setContent('');
+    setImages([]);
+    setFiles([]);
+    setNotices([]);
+  };
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        handleSubmit(e);
-      }
-    },
-    [handleSubmit]
-  );
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // isComposing: Enter confirms a word in Japanese/Chinese/Korean keyboards
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) handleSubmit(e);
+  };
 
-  const handleTextareaChange = useCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
-    setContent(e.target.value);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
-    }
-  }, []);
-
-  if (isLoading && isThinking) {
-    return (
-      <div className="flex items-center gap-4 px-4 py-3 border-t border-border/60 glass-strong">
-        <div className="flex items-center gap-3 flex-1">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <svg className="animate-spin h-5 w-5 text-primary" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-            </svg>
-            <span>Buddy is thinking...</span>
-          </div>
-        </div>
-        <button
-          onClick={onStop}
-          className="px-4 py-2 text-sm text-destructive hover:text-destructive/80 transition-colors"
-        >
-          Stop
-        </button>
-      </div>
-    );
-  }
-
-  if (isLoading && !isThinking) {
-    return (
-      <div className="flex items-center gap-4 px-4 py-3 border-t border-border/60 glass-strong">
-        <div className="flex items-center gap-3 flex-1">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <svg className="animate-pulse h-5 w-5 text-accent" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
-            </svg>
-            <span>Generating response...</span>
-          </div>
-        </div>
-        <button
-          onClick={onStop}
-          className="px-4 py-2 text-sm text-destructive hover:text-destructive/80 transition-colors"
-        >
-          Stop
-        </button>
-      </div>
-    );
-  }
+  const toolsActive = showTools || githubUrl !== '' || websiteUrl !== '';
 
   return (
-    <div className="border-t border-border/60 glass-strong">
-      {/* Tool bar */}
+    <div className="glass flex-none rounded-[26px] p-3">
       {showTools && (
-        <div className="p-3 space-y-3 border-b border-border bg-muted/20">
-          <div className="flex items-center gap-3 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-              <input
-                type="checkbox"
-                checked={useKnowledgeBaseInput}
-                onChange={(e) => setUseKnowledgeBaseInput(e.target.checked)}
-                className="w-4 h-4 accent-primary rounded border-border"
-              />
-              Use Knowledge Base (OWASP)
-            </label>
+        <div id="chat-tools" className="mb-3 grid gap-3 border-b border-line/15 px-1 pb-4 pt-1 sm:grid-cols-2">
+          <div>
+            <label htmlFor="tool-github" className="field-label">GitHub repository</label>
+            <input
+              id="tool-github"
+              type="url"
+              value={githubUrl}
+              onChange={(e) => setGithubUrl(e.target.value)}
+              placeholder="https://github.com/owner/repo"
+              className="field"
+            />
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-foreground w-full sm:w-auto">
-              <span className="text-muted-foreground">GitHub:</span>
-              <input
-                type="url"
-                value={githubUrlInput}
-                onChange={(e) => setGithubUrlInput(e.target.value)}
-                placeholder="https://github.com/owner/repo"
-                className="flex-1 px-3 py-1.5 bg-card border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent min-w-[200px]"
-              />
-            </label>
+          <div>
+            <label htmlFor="tool-website" className="field-label">Website</label>
+            <input
+              id="tool-website"
+              type="url"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://example.com"
+              className="field"
+            />
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <label className="flex items-center gap-2 text-sm text-foreground w-full sm:w-auto">
-              <span className="text-muted-foreground">Website:</span>
-              <input
-                type="url"
-                value={websiteUrlInput}
-                onChange={(e) => setWebsiteUrlInput(e.target.value)}
-                placeholder="https://example.com"
-                className="flex-1 px-3 py-1.5 bg-card border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent min-w-[200px]"
-              />
-            </label>
-          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={useKnowledgeBase}
+              onChange={(e) => setUseKnowledgeBase(e.target.checked)}
+              className="h-4 w-4 accent-primary"
+            />
+            Use the OWASP knowledge base
+          </label>
         </div>
       )}
 
-      {/* Image previews */}
-      {images.length > 0 && (
-        <div className="flex gap-2 px-4 py-2 border-b border-border overflow-x-auto">
+      {(images.length > 0 || files.length > 0) && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 px-1">
           {images.map((img, idx) => (
-            <div key={idx} className="relative flex-shrink-0">
-              <img
-                src={`data:${img.mime};base64,${img.data}`}
-                alt={img.name}
-                className="w-16 h-16 object-cover rounded-lg"
-              />
+            <div key={`image-${idx}`} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`data:${img.mime};base64,${img.data}`} alt={img.name} className="h-14 w-14 rounded-xl object-cover" />
               <button
-                onClick={() => removeImage(idx)}
-                className="absolute -top-1 -right-1 w-5 h-5 bg-destructive/90 text-destructive-foreground rounded-full flex items-center justify-center text-xs hover:bg-destructive transition-colors"
+                type="button"
+                onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background"
+                aria-label={`Remove ${img.name}`}
               >
-                ×
+                <X size={12} aria-hidden="true" />
               </button>
             </div>
+          ))}
+          {files.map((file, idx) => (
+            <span key={`file-${idx}`} className="panel inline-flex max-w-full items-center gap-2 !rounded-full py-1.5 pl-3 pr-2 text-xs">
+              <FileText size={14} className="flex-none text-primary" aria-hidden="true" />
+              <span className="truncate">{file.name}</span>
+              <button
+                type="button"
+                onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                aria-label={`Remove ${file.name}`}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </span>
           ))}
         </div>
       )}
 
-      {/* Main input area */}
-      <form onSubmit={handleSubmit} className="p-4">
-        <div className="flex items-end gap-3">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={images.length >= 3 || disabled}
-            className="p-2 text-muted-foreground hover:text-primary hover:bg-muted rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-            aria-label="Attach images"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-          </button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept="image/*"
-            multiple
-            className="hidden"
-            disabled={images.length >= 3}
-          />
+      {notices.length > 0 && (
+        <ul role="alert" className="mb-3 space-y-1 px-1 text-xs text-destructive">
+          {notices.map((notice) => <li key={notice}>{notice}</li>)}
+        </ul>
+      )}
 
-          <button
-            type="button"
-            onClick={() => setShowTools(!showTools)}
-            className={`p-2 rounded-lg transition-colors flex-shrink-0 ${
-              showTools
-                ? 'text-primary bg-primary/10'
-                : 'text-muted-foreground hover:text-primary hover:bg-muted'
-            }`}
-            aria-label="Toggle tools"
-            aria-expanded={showTools}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </button>
+      <form onSubmit={handleSubmit} className="flex items-end gap-2">
+        <input type="file" ref={fileInputRef} onChange={handleFileChange} multiple className="hidden" aria-label="Choose files" />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="glass-btn glass-btn-icon"
+          aria-label="Attach files"
+          title="Attach files"
+        >
+          <Paperclip size={18} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowTools((open) => !open)}
+          className={`glass-btn glass-btn-icon ${toolsActive ? 'glass-btn-active' : ''}`}
+          aria-label="Chat tools"
+          title="Chat tools"
+          aria-expanded={showTools}
+          aria-controls="chat-tools"
+        >
+          <SlidersHorizontal size={18} aria-hidden="true" />
+        </button>
 
-          <div className="gradient-border flex-1 rounded-xl shadow-sm">
-            <textarea
-              ref={textareaRef}
-              value={content}
-              onChange={handleTextareaChange}
-              onKeyDown={handleKeyDown}
-              placeholder={disabled ? 'Please log in to chat' : 'Message Buddy...'}
-              disabled={disabled}
-              rows={1}
-              className="w-full min-h-[44px] max-h-[200px] px-4 py-3 bg-card/70 backdrop-blur-sm rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent resize-none disabled:opacity-50"
-              aria-label="Chat input"
-            />
-          </div>
+        <textarea
+          ref={textareaRef}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Message Buddy…"
+          rows={1}
+          className="field max-h-[200px] min-h-10 flex-1 resize-none !rounded-[20px] !py-[9px]"
+          aria-label="Message"
+        />
 
-          <button
-            type="submit"
-            disabled={!content.trim() && images.length === 0 || disabled}
-            className="p-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-            aria-label="Send message"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-            </svg>
+        {isLoading ? (
+          <button type="button" onClick={onStop} className="glass-btn glass-btn-icon" aria-label="Stop" title="Stop">
+            <Square size={14} fill="currentColor" aria-hidden="true" />
           </button>
-        </div>
+        ) : (
+          <button type="submit" disabled={!canSend} className="glass-btn glass-btn-icon glass-btn-primary" aria-label="Send message">
+            <Send size={17} aria-hidden="true" />
+          </button>
+        )}
       </form>
     </div>
   );

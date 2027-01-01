@@ -55,10 +55,14 @@ export function budgetMessages<T extends BudgetMessage>(messages: T[], level: Bu
     .filter((m): m is BudgetMessage => m !== null);
   let used = sys.reduce((n, m) => n + textOf(m.content).length, 0);
 
+  // The latest message (which carries attached files) may use whatever the
+  // system prompt left over, so the two together never exceed their budgets.
+  const latestCap = Math.max(b.message, b.system + b.message - used);
+
   const kept: BudgetMessage[] = [];
   for (let i = rest.length - 1; i >= 0; i--) {
     // Images are only retained on the latest user turn.
-    const m = normalize(rest[i], b.message, i === lastUserIdx && level === 'normal');
+    const m = normalize(rest[i], i === lastUserIdx ? latestCap : b.message, i === lastUserIdx && level === 'normal');
     if (!m) continue;
     const size = textOf(m.content).length;
     if (i !== lastUserIdx && used + size > b.total) break;

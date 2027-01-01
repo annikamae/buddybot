@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
+import { FreeLLMProvider } from '@/lib/providers/freellm-provider';
 import { migrateStoredSelection, sanitizeModelId, rankChatModels, DEFAULT_CHAT_MODEL } from '@/lib/model-policy';
 import { budgetMessages, isLengthError } from '@/lib/context-budget';
-import { selectRepoFiles, MAX_TOTAL_CHARS } from '@/lib/github';
+import { selectRepoFiles, parseGitHubUrl, fetchGitHubRepository, MAX_TOTAL_CHARS } from '@/lib/github';
+import { isGlobalIp } from '@/lib/url-validator';
+import { searchKnowledgeBase } from '@/lib/rag';
+import { parseHistory, serializeHistory } from '@/lib/chat-history';
 import { streamWithProviders, orderProviders } from '@/lib/providers/router';
 import { ChatProvider, ChatMessage, ChatCompletionChunk, ModelInfo } from '@/lib/providers/types';
+
+vi.mock('server-only', () => ({}));
 
 class FakeProvider extends ChatProvider {
   calls: Array<{ model: string; chars: number }> = [];
@@ -131,5 +137,104 @@ describe('follow-up after an error turn', () => {
     ]);
     expect(out.map((m) => m.role)).toEqual(['system', 'user', 'user']);
     expect(isLengthError(400, 'Please reduce the length of the messages or completion.')).toBe(true);
+  });
+});
+
+describe('attached file budget', () => {
+  it('gives the latest message the room a short system prompt leaves', () => {
+    const [, user] = budgetMessages([
+      { role: 'system', content: 'short' },
+      { role: 'user', content: 'x'.repeat(12000) },
+    ]);
+    expect(user.content).toHaveLength(12000);
+  });
+});
+
+describe('github repository fetch', () => {
+  it('parses repo, .git, tree and blob URLs, defaulting to the default branch', () => {
+    expect(parseGitHubUrl('https://github.com/o/r')).toEqual({ owner: 'o', repo: 'r', ref: 'HEAD', path: '' });
+    expect(parseGitHubUrl('https://github.com/o/my.repo.git/')).toMatchObject({ repo: 'my.repo', ref: 'HEAD' });
+    expect(parseGitHubUrl('https://github.com/o/r/tree/dev/src/lib?x=1')).toMatchObject({ ref: 'dev', path: 'src/lib' });
+    expect(() => parseGitHubUrl('https://evil.com/github.com/o/r')).toThrow(/Invalid GitHub/);
+  });
+
+  it('uses one API call, honours the path, and redacts secrets', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      if (url.startsWith('https://api.github.com')) {
+        return Response.json({ tree: ['src/a b.ts', 'src/c.ts', 'other.ts'].map((path) => ({ type: 'blob', path })) });
+      }
+      return new Response(`api_key = "${'a'.repeat(30)}"`);
+    });
+    try {
+      const result = await fetchGitHubRepository('https://github.com/o/r/tree/master/src');
+      expect(urls.filter((u) => u.includes('api.github.com'))).toHaveLength(1);
+      expect(urls).toContain('https://raw.githubusercontent.com/o/r/master/src/a%20b.ts');
+      expect(result.files).toHaveLength(2);
+      expect(result.files.join()).not.toContain('aaaa');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('fails fast when GitHub rate-limits', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 403 }));
+    try {
+      await expect(fetchGitHubRepository('https://github.com/o/r')).rejects.toThrow(/rate limit/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('url validation', () => {
+  it('treats private, shared and multicast ranges as non-public', () => {
+    for (const ip of ['10.0.0.1', '127.0.0.1', '169.254.169.254', '100.64.0.1', '198.18.0.1', '224.0.0.1']) {
+      expect(isGlobalIp(ip), ip).toBe(false);
+    }
+    expect(isGlobalIp('93.184.216.34')).toBe(true);
+  });
+});
+
+describe('knowledge base search', () => {
+  it('ignores small talk and finds the topic in a question', () => {
+    expect(searchKnowledgeBase('hey how are you')).toEqual([]);
+    expect(searchKnowledgeBase('How do I prevent SQL injection?').some((c) => /injection/i.test(c.source))).toBe(true);
+  });
+});
+
+describe('chat history', () => {
+  it('round-trips messages without image data and survives corrupt storage', () => {
+    const message = { id: '1', role: 'user' as const, content: 'hi', timestamp: 1, images: [{ name: 'a', mime: 'image/png', data: 'AAAA' }] };
+    const raw = serializeHistory([message, { id: '2', role: 'assistant', content: '', timestamp: 2 }]);
+    expect(raw).not.toContain('AAAA');
+    expect(parseHistory(raw)).toEqual([{ id: '1', role: 'user', content: 'hi', timestamp: 1 }]);
+    expect(parseHistory('{bad')).toEqual([]);
+    expect(parseHistory('[{"id":1}]')).toEqual([]);
+  });
+});
+
+describe('FreeLLM model discovery', () => {
+  it('skips models the gateway cannot serve and falls back to its auto router', async () => {
+    vi.stubEnv('FREELLM_BASE_URL', 'http://gateway.test/v1');
+    vi.stubEnv('FREELLM_API_KEY', 'test');
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        data: [
+          { id: 'llama-3.3-70b-instruct', available: false },
+          { id: 'gpt-oss-120b', available: true },
+          { id: 'auto', available: true },
+        ],
+      })
+    );
+    try {
+      const models = await new FreeLLMProvider().listModels();
+      expect(models.map((m) => m.id)).toEqual(['auto', 'gpt-oss-120b']);
+      expect(sanitizeModelId('llama-3.3-70b-instruct', models)).toBe('auto');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });

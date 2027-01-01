@@ -5,6 +5,7 @@ export interface Message {
   display?: string;
   isError?: boolean;
   images?: ImageData[];
+  files?: TextAttachment[];
   timestamp: number;
 }
 
@@ -12,6 +13,11 @@ export interface ImageData {
   name: string;
   mime: string;
   data: string; // base64
+}
+
+export interface TextAttachment {
+  name: string;
+  text: string;
 }
 
 export interface Conversation {

@@ -9,7 +9,7 @@ interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   loading: boolean;
@@ -42,7 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  // Resolves to null on success, otherwise to the reason sign-in failed.
+  const login = async (username: string, password: string): Promise<string | null> => {
     try {
       const res = await fetch('/api/auth', {
         method: 'POST',
@@ -53,11 +54,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
       if (data.success) {
         setUser({ username: data.username, authenticated: true });
-        return true;
+        return null;
       }
-      return false;
+      return data.error || 'Sign-in failed';
     } catch {
-      return false;
+      return 'Could not reach the server. Check your connection.';
     }
   };
 

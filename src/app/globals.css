@@ -2,347 +2,276 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================================
+   Buddy shares ProDo's design system (github.com/annikamae/prodo.sec):
+   navy #020A1A · ink #0E1A1F · indigo #2B3280 · violet #6967FB · lime #C8F904
+   ========================================================================== */
+
+/* Manrope is served from this site (license: /fonts/OFL.txt) */
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/manrope-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @layer base {
+  /* Light variant of the same palette */
   :root {
-    --background: 253 251 247;
-    --foreground: 30 45 74;
-    --card: 245 238 216;
-    --card-foreground: 30 45 74;
-    --primary: 93 156 236;
-    --primary-foreground: 30 45 74;
-    --secondary: 109 123 157;
-    --secondary-foreground: 30 45 74;
-    --accent: 161 114 75;
-    --accent-foreground: 30 45 74;
-    --border: 208 198 168;
-    --muted: 142 154 180;
-    --muted-foreground: 90 105 135;
-    --radius: 0.5rem;
+    color-scheme: light;
+    --background: 238 241 255;
+    --foreground: 14 26 31;
+    --card: 255 255 255;
+    --primary: 43 50 128;
+    --primary-foreground: 255 255 255;
+    --accent: 84 82 216;
+    --accent-foreground: 255 255 255;
+    --muted-foreground: 70 80 118;
+    --line: 43 50 128;
+    --destructive: 180 35 50;
+
+    --page-gradient: linear-gradient(180deg, #f7f8ff 0%, #e8edff 46%, #dbe2ff 78%, #cdd2ff 100%);
+    --wave-1: rgba(255, 255, 255, 0.9);
+    --wave-2: rgba(105, 103, 251, 0.3);
+    --wave-3: rgba(116, 165, 206, 0.45);
+    --glass-bg: rgba(255, 255, 255, 0.62);
+    --glass-rim: rgba(255, 255, 255, 0.9);
+    --glass-shadow: rgba(43, 50, 128, 0.35);
+    --field-bg: rgba(255, 255, 255, 0.78);
+    --code-bg: rgba(43, 50, 128, 0.07);
+    --scrim: rgba(14, 26, 31, 0.4);
   }
 
   .dark {
-    --background: 17 27 44;
-    --foreground: 240 229 196;
-    --card: 26 39 61;
-    --card-foreground: 240 229 196;
-    --primary: 93 156 236;
-    --primary-foreground: 17 27 44;
-    --secondary: 109 123 157;
-    --secondary-foreground: 240 229 196;
-    --accent: 161 114 75;
-    --accent-foreground: 17 27 44;
-    --border: 38 56 84;
-    --muted: 90 105 135;
-    --muted-foreground: 74 90 122;
-    --radius: 0.5rem;
+    color-scheme: dark;
+    --background: 2 10 26;
+    --foreground: 255 255 255;
+    --card: 10 26 56;
+    --primary: 200 249 4;
+    --primary-foreground: 14 26 31;
+    --accent: 105 103 251;
+    --accent-foreground: 255 255 255;
+    --muted-foreground: 184 194 222;
+    --line: 196 208 255;
+    --destructive: 255 138 150;
+
+    --page-gradient: linear-gradient(180deg, #000b1e 0%, #00203a 46%, #0b2c5a 78%, #27367b 100%);
+    --wave-1: rgba(0, 8, 24, 0.95);
+    --wave-2: rgba(88, 80, 214, 0.5);
+    --wave-3: rgba(116, 165, 206, 0.9);
+    --glass-bg: rgba(10, 26, 56, 0.36);
+    --glass-rim: rgba(255, 255, 255, 0.24);
+    --glass-shadow: rgba(0, 0, 0, 0.78);
+    --field-bg: rgba(2, 10, 26, 0.62);
+    --code-bg: rgba(2, 10, 26, 0.7);
+    --scrim: rgba(0, 0, 0, 0.62);
   }
 
   body {
-    @apply bg-background text-foreground;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  }
-
-  html {
-    scroll-behavior: smooth;
+    @apply bg-background text-foreground font-sans;
+    letter-spacing: -0.02em;
+    overscroll-behavior: none;
   }
 
   ::selection {
-    @apply bg-primary/30 text-foreground;
+    @apply bg-accent/50;
   }
 
-  /* Custom scrollbar */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  :where(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid rgb(var(--primary));
+    outline-offset: 2px;
   }
 
-  ::-webkit-scrollbar-track {
-    @apply bg-background;
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--accent) / 0.7) transparent;
   }
 
-  ::-webkit-scrollbar-thumb {
-    @apply bg-muted rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted/80;
-  }
-
-  ::-webkit-scrollbar-corner {
-    @apply bg-background;
+  option {
+    background: rgb(var(--card));
+    color: rgb(var(--foreground));
   }
 }
 
 @layer components {
-  .prose {
-    @apply text-foreground;
+  /* Moving navy, sky and indigo backdrop */
+  .ambient-bg {
+    @apply fixed inset-0 -z-10 overflow-hidden pointer-events-none;
+    background: var(--page-gradient);
+  }
+  .ambient-wave {
+    @apply absolute rounded-full;
+    filter: blur(115px);
+    opacity: 0.68;
+    will-change: transform;
+  }
+  .wave-1 {
+    width: min(72vw, 960px);
+    height: min(72vw, 960px);
+    top: -26%;
+    left: -16%;
+    background: radial-gradient(circle, var(--wave-1) 0%, transparent 72%);
+    animation: waveDriftA 26s ease-in-out infinite alternate;
+  }
+  .wave-2 {
+    width: min(66vw, 860px);
+    height: min(66vw, 860px);
+    bottom: -46%;
+    left: 14%;
+    background: radial-gradient(circle, var(--wave-2) 0%, transparent 72%);
+    animation: waveDriftB 31s ease-in-out infinite alternate;
+  }
+  .wave-3 {
+    width: min(62vw, 900px);
+    height: min(62vw, 900px);
+    top: -30%;
+    right: -22%;
+    background: radial-gradient(circle, var(--wave-3) 0%, transparent 72%);
+    animation: waveDriftC 21s ease-in-out infinite alternate;
   }
 
-  .prose code {
-    @apply bg-muted/20 px-1.5 py-0.5 rounded text-accent-foreground text-sm font-mono;
-  }
-
-  .prose pre {
-    @apply bg-card border border-border rounded-xl p-4 overflow-x-auto;
-  }
-
-  .prose pre code {
-    @apply bg-transparent p-0 text-card-foreground;
-  }
-
-  .prose a {
-    @apply text-primary hover:text-primary/90 underline underline-offset-2;
-  }
-
-  .prose strong {
-    @apply text-foreground font-semibold;
-  }
-
-  .prose h1, .prose h2, .prose h3, .prose h4 {
-    @apply text-foreground font-semibold;
-  }
-
-  .prose blockquote {
-    @apply border-l-4 border-accent pl-4 italic text-muted-foreground;
-  }
-
-  .prose ul, .prose ol {
-    @apply pl-6 space-y-1;
-  }
-
-  .prose li::marker {
-    @apply text-accent;
-  }
-
-  /* User bubbles sit on the primary gradient: reuse the foreground colour so
-     links, code and meta text keep contrast in both themes. */
-  .user-bubble .prose,
-  .user-bubble .prose strong,
-  .user-bubble .prose h1, .user-bubble .prose h2, .user-bubble .prose h3, .user-bubble .prose h4,
-  .user-bubble .prose blockquote,
-  .user-bubble .prose li::marker {
-    color: rgb(var(--primary-foreground));
-    border-color: rgb(var(--primary-foreground) / 0.5);
-  }
-
-  .user-bubble .prose a {
-    color: rgb(var(--primary-foreground));
-    font-weight: 600;
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    word-break: break-all;
-  }
-
-  .user-bubble .prose code,
-  .user-bubble .prose pre code {
-    background: rgb(var(--primary-foreground) / 0.14);
-    color: rgb(var(--primary-foreground));
-  }
-
-  .user-bubble .prose pre {
-    background: rgb(var(--primary-foreground) / 0.12);
-    border-color: rgb(var(--primary-foreground) / 0.35);
-  }
-
-  .user-bubble .bubble-meta {
-    color: rgb(var(--primary-foreground));
-    opacity: 0.9;
-  }
-
-  .animate-fade-in {
-    animation: fadeIn 0.3s ease-out forwards;
-    opacity: 0;
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-slide-up {
-    animation: slideUp 0.4s ease-out forwards;
-  }
-
-  @keyframes slideUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-pulse-soft {
-    animation: pulseSoft 2s ease-in-out infinite;
-  }
-
-  @keyframes pulseSoft {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-  }
-
-  .animate-spin-slow {
-    animation: spin 3s linear infinite;
-  }
-
-  @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-
-  /* Focus visible styles */
-  .focus-visible-ring:focus-visible {
-    @apply outline-none ring-2 ring-primary/50 ring-offset-2 ring-offset-background;
-  }
-
-  /* Glass morphism */
   .glass {
-    @apply bg-background/80 backdrop-blur-xl border border-border/60;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgb(var(--line) / 0.18);
+    box-shadow: inset 0 1px 0 var(--glass-rim), 0 18px 46px -18px var(--glass-shadow);
   }
 
-  .glass-strong {
-    @apply bg-background/90 backdrop-blur-2xl border border-border/40;
+  .panel {
+    @apply rounded-2xl border border-line/15;
+    background: var(--field-bg);
   }
 
-  /* Gradient text */
-  .gradient-text {
-    @apply bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent;
+  .glass-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line/20 px-4 py-2 text-[13px] font-medium text-foreground;
+    background: var(--field-bg);
+    transition: border-color 0.22s ease, background 0.22s ease, transform 0.22s ease;
+  }
+  .glass-btn:hover:not(:disabled) {
+    @apply border-line/50 bg-accent/25;
+    transform: translateY(-1px);
+  }
+  .glass-btn:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+  .glass-btn-icon {
+    @apply h-10 w-10 flex-none p-0;
+  }
+  .glass-btn-active {
+    @apply border-primary/70 text-primary;
+  }
+  .glass-btn-primary {
+    @apply border-transparent bg-primary font-semibold text-primary-foreground;
+  }
+  .glass-btn-primary:hover:not(:disabled) {
+    @apply border-transparent bg-foreground text-background;
   }
 
-  /* Input styles */
-  .input-base {
-    @apply w-full px-4 py-3 bg-card border border-border rounded-xl text-foreground placeholder-muted-foreground
-           focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent
-           transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  .field {
+    @apply w-full min-w-0 rounded-xl border border-line/20 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground;
+    background: var(--field-bg);
+  }
+  .field-label {
+    @apply mb-1.5 block text-xs font-medium text-primary;
   }
 
-  .btn-primary {
-    @apply px-6 py-3 bg-primary text-primary-foreground font-medium rounded-xl
-           transition-colors disabled:opacity-50 disabled:cursor-not-allowed
-           focus-visible-ring;
+  /* Three-bar menu button with a lime middle bar */
+  .menu-bars span {
+    @apply block h-0.5 w-5 rounded-full bg-foreground;
+  }
+  .menu-bars span:nth-child(2) {
+    @apply bg-primary;
+  }
+  .menu-bars span:nth-child(3) {
+    @apply ml-auto w-3;
   }
 
-  .btn-secondary {
-    @apply px-6 py-3 bg-card border border-border rounded-lg text-foreground font-medium
-           transition-colors disabled:opacity-50 disabled:cursor-not-allowed
-           focus-visible-ring;
+  /* Rendered Markdown */
+  .prose {
+    @apply text-[15px] leading-relaxed;
   }
+  .prose > * + * {
+    @apply mt-3;
+  }
+  .prose :is(h1, h2, h3, h4) {
+    @apply mt-5 font-semibold leading-snug tracking-tight;
+  }
+  .prose > :first-child {
+    @apply mt-0;
+  }
+  .prose h1 { @apply text-xl; }
+  .prose h2 { @apply text-lg; }
+  .prose h3 { @apply text-base; }
+  .prose strong { @apply font-semibold; }
+  .prose a {
+    @apply font-medium text-primary underline underline-offset-2;
+    overflow-wrap: anywhere;
+  }
+  .prose ul { @apply list-disc space-y-1 pl-5; }
+  .prose ol { @apply list-decimal space-y-1 pl-5; }
+  .prose li::marker { @apply text-primary; }
+  .prose blockquote { @apply border-l-2 border-accent pl-4 text-muted-foreground; }
+  .prose hr { @apply border-line/20; }
+  .prose code {
+    @apply rounded-md px-1.5 py-0.5 font-mono text-[13px];
+    background: var(--code-bg);
+    letter-spacing: 0;
+  }
+  .prose pre {
+    @apply overflow-x-auto rounded-2xl border border-line/15 p-4;
+    background: var(--code-bg);
+  }
+  .prose pre code { @apply bg-transparent p-0; }
+  .prose table { @apply block overflow-x-auto border-collapse text-sm; }
+  .prose :is(th, td) { @apply border border-line/20 px-3 py-1.5 text-left; }
 
-  .btn-ghost {
-    @apply px-4 py-2 text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg
-           transition-colors disabled:opacity-50 disabled:cursor-not-allowed
-           focus-visible-ring;
+  /* White text on violet-to-indigo in both themes */
+  .user-bubble {
+    @apply text-white;
+    background: linear-gradient(135deg, #5a58e6 0%, #2b3280 100%);
+  }
+  .user-bubble .prose a { @apply text-white; }
+  .user-bubble .prose li::marker { @apply text-white; }
+  .user-bubble .prose :is(code, pre) { background: rgba(2, 10, 26, 0.35); }
+
+  .animate-rise {
+    animation: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-bob {
+    animation: bob 3.4s ease-in-out infinite;
   }
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+@keyframes waveDriftA {
+  to { transform: translate3d(14vw, 10vh, 0) scale(1.12); }
+}
+@keyframes waveDriftB {
+  to { transform: translate3d(-13vw, -9vh, 0) scale(1.14); }
+}
+@keyframes waveDriftC {
+  from { transform: translate3d(-6vw, 5vh, 0) scale(0.95); }
+  to { transform: translate3d(4vw, 8vh, 0) scale(1.1); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes bob {
+  50% { transform: translateY(-7px) rotate(1deg); }
+}
 
-  .animate-in {
-    animation: animateIn 0.3s ease-out forwards;
-  }
-
-  @keyframes animateIn {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  /* Hide scrollbar but allow scrolling */
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* Gradient borders */
-  .gradient-border {
-    position: relative;
-    background: linear-gradient(to right, rgb(var(--background)), rgb(var(--background)));
-    background-clip: padding-box;
-  }
-
-  .gradient-border::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(135deg, rgb(var(--primary)), rgb(var(--accent)));
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-  }
-
-  /* Gemini-inspired ambient background */
-  .ambient-bg {
-    @apply fixed inset-0 -z-10 overflow-hidden;
-  }
-
-  .ambient-orb {
-    @apply absolute rounded-full blur-3xl opacity-20;
-    will-change: transform;
-  }
-
-  /* Animated shimmer for thinking/generating states */
-  .gemini-shimmer {
-    @apply relative overflow-hidden;
-  }
-
-  .gemini-shimmer::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.15) 50%,
-      transparent 100%
-    );
-    animation: shimmerSlide 2s ease-in-out infinite;
-  }
-
-  @keyframes shimmerSlide {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(200%); }
-  }
-
-  /* Slow drift for ambient orbs */
-  .animate-drift-slow {
-    animation: driftSlow 20s ease-in-out infinite;
-  }
-
-  @keyframes driftSlow {
-    0%, 100% { transform: translate(0, 0) scale(1); }
-    50% { transform: translate(30px, -20px) scale(1.05); }
-  }
-
-  /* Soft pulse for ambient orbs */
-  .animate-pulse-gentle {
-    animation: pulseGentle 8s ease-in-out infinite;
-  }
-
-  @keyframes pulseGentle {
-    0%, 100% { opacity: 0.15; }
-    50% { opacity: 0.25; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.08s !important;
   }
 }
