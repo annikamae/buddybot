@@ -12,7 +12,7 @@ import { Avatar } from '@/components/Avatar';
 import { LoginPage } from '@/components/LoginPage';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { QuickActionModal, QuickActionType } from '@/components/QuickActionModals';
-import { DEFAULT_CHAT_MODEL, DEFAULT_VISION_MODEL, MODEL_STORAGE_KEY, migrateStoredSelection } from '@/lib/model-policy';
+import { MODEL_STORAGE_KEY, migrateStoredSelection } from '@/lib/model-policy';
 
 const WELCOME_ACTIONS: Array<{ id: QuickActionType; icon: typeof Code2; title: string; text: string }> = [
   { id: 'github', icon: Code2, title: 'Review a GitHub repo', text: 'Sample a public repository for vulnerabilities and leaked secrets' },
@@ -21,35 +21,31 @@ const WELCOME_ACTIONS: Array<{ id: QuickActionType; icon: typeof Code2; title: s
   { id: 'dependabot', icon: PackageCheck, title: 'Set up Dependabot', text: 'Configure automated dependency updates' },
 ];
 
+// Migrates any persisted selection (drops blocked/stale IDs such as allam-2-7b).
+function loadModelSelection() {
+  try {
+    return migrateStoredSelection(typeof window === 'undefined' ? null : localStorage.getItem(MODEL_STORAGE_KEY));
+  } catch {
+    return migrateStoredSelection(null); // storage unavailable; use defaults
+  }
+}
+
 function ChatInterface() {
   const { user, loading: authLoading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [model, setModel] = useState(DEFAULT_CHAT_MODEL);
-  const [visionModel, setVisionModel] = useState(DEFAULT_VISION_MODEL);
-  const [selectionLoaded, setSelectionLoaded] = useState(false);
+  const [stored] = useState(loadModelSelection);
+  const [model, setModel] = useState(stored.model);
+  const [visionModel, setVisionModel] = useState(stored.visionModel);
   const [activeAction, setActiveAction] = useState<QuickActionType | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Migrate any persisted selection (drops blocked/stale IDs such as allam-2-7b).
   useEffect(() => {
-    try {
-      const stored = migrateStoredSelection(localStorage.getItem(MODEL_STORAGE_KEY));
-      setModel(stored.model);
-      setVisionModel(stored.visionModel);
-    } catch {
-      // storage unavailable; keep defaults
-    }
-    setSelectionLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!selectionLoaded) return;
     try {
       localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify({ model, visionModel }));
     } catch {
       // ignore quota/private-mode errors
     }
-  }, [model, visionModel, selectionLoaded]);
+  }, [model, visionModel]);
 
   const { messages, isLoading, isThinking, sendMessage, stopGeneration, clearMessages } = useChat({
     onError: (error) => console.error('Chat error:', error),

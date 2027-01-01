@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // The API routes read these files at runtime, so they must ship with them.
+  outputFileTracingIncludes: {
+    '/api/**/*': ['./knowledge_base/**/*'],
+  },
   images: {
     remotePatterns: [
       {
@@ -16,9 +20,6 @@ const nextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: '8mb',
-    },
-    outputFileTracingIncludes: {
-      '/api/**/*': ['./knowledge_base/**/*'],
     },
   },
 };

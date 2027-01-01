@@ -11,7 +11,6 @@ interface AuthContextType {
   user: User | null;
   login: (username: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
-  checkAuth: () => Promise<void>;
   loading: boolean;
 }
 
@@ -20,27 +19,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const checkAuth = async () => {
-    try {
-      const res = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'check' }),
-        credentials: 'include',
-      });
-      const data = await res.json();
-      if (data.authenticated) {
-        setUser({ username: data.username, authenticated: true });
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Resolves to null on success, otherwise to the reason sign-in failed.
   const login = async (username: string, password: string): Promise<string | null> => {
@@ -77,11 +55,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const res = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'check' }),
+          credentials: 'include',
+        });
+        const data = await res.json();
+        if (data.authenticated) {
+          setUser({ username: data.username, authenticated: true });
+        } else {
+          setUser(null);
+        }
+      } catch {
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
     checkAuth();
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, checkAuth, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

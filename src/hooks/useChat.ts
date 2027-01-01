@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Message, ImageData, TextAttachment } from '@/types';
@@ -38,20 +38,16 @@ function parseEvent(rawEvent: string): StreamEvent | null {
 }
 
 export function useChat(options: UseChatOptions = {}) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Safe to read storage here: nothing that shows messages renders until sign-in
+  // is confirmed, so the server and first client render still match.
+  const [messages, setMessages] = useState<Message[]>(loadHistory);
   const [isLoading, setIsLoading] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    setMessages(loadHistory());
-    setHistoryLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (historyLoaded && !isLoading) saveHistory(messages);
-  }, [messages, isLoading, historyLoaded]);
+    if (!isLoading) saveHistory(messages);
+  }, [messages, isLoading]);
 
   const sendMessage = useCallback(
     async (

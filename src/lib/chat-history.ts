@@ -32,6 +32,7 @@ export function serializeHistory(messages: Message[]): string {
 }
 
 export function loadHistory(): Message[] {
+  if (typeof window === 'undefined') return [];
   try {
     return parseHistory(localStorage.getItem(HISTORY_STORAGE_KEY));
   } catch {
