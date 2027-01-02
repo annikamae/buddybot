@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Code2, FileText, PackageCheck, ShieldCheck, SquarePen } from 'lucide-react';
+import { Code2, FileText, GitPullRequest, PackageCheck, ShieldCheck, SquarePen } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { useChat } from '@/hooks/useChat';
 import { AmbientBackground } from '@/components/AmbientBackground';
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/Avatar';
 import { LoginPage } from '@/components/LoginPage';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { QuickActionModal, QuickActionType } from '@/components/QuickActionModals';
+import { ContributeModal } from '@/components/ContributeModal';
 import { MODEL_STORAGE_KEY, migrateStoredSelection } from '@/lib/model-policy';
 
 const WELCOME_ACTIONS: Array<{ id: QuickActionType; icon: typeof Code2; title: string; text: string }> = [
@@ -37,6 +38,7 @@ function ChatInterface() {
   const [model, setModel] = useState(stored.model);
   const [visionModel, setVisionModel] = useState(stored.visionModel);
   const [activeAction, setActiveAction] = useState<QuickActionType | null>(null);
+  const [contributing, setContributing] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,6 +58,7 @@ function ChatInterface() {
   }, [messages, user]);
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
+  const closeContribute = useCallback(() => setContributing(false), []);
   const closeAction = useCallback(() => setActiveAction(null), []);
 
   if (authLoading) {
@@ -110,6 +113,23 @@ function ChatInterface() {
             <p className="mb-8 mt-3 max-w-md text-muted-foreground">
               Ask about vulnerabilities, secure coding or threat modeling, or start with one of these.
             </p>
+            <button
+              type="button"
+              onClick={() => setContributing(true)}
+              className="glass group mb-3 flex w-full max-w-2xl items-start gap-3.5 rounded-[20px] p-4 text-left transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              <GitPullRequest
+                size={22}
+                className="mt-0.5 flex-none text-primary transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110"
+                aria-hidden="true"
+              />
+              <span>
+                <span className="block font-semibold">Contribute to a repo</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                  Describe a change, check the edits, and BuddyBot opens the pull request
+                </span>
+              </span>
+            </button>
             <div className="grid w-full max-w-2xl gap-3 sm:grid-cols-2">
               {WELCOME_ACTIONS.map(({ id, icon: Icon, title, text }) => (
                 <button
@@ -162,11 +182,17 @@ function ChatInterface() {
           setSidebarOpen(false);
           return null;
         }}
+        onContribute={() => {
+          setSidebarOpen(false);
+          setContributing(true);
+        }}
         onQuickAction={(type) => {
           setSidebarOpen(false);
           setActiveAction(type);
         }}
       />
+
+      {contributing && <ContributeModal model={model} onClose={closeContribute} />}
 
       {activeAction && (
         <QuickActionModal

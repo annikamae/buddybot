@@ -240,6 +240,9 @@
     @apply text-white;
     background: linear-gradient(135deg, #5a58e6 0%, #2b3280 100%);
   }
+  .diff-add { background: rgba(46, 160, 67, 0.24); }
+  .diff-remove { background: rgba(229, 72, 77, 0.24); }
+
   .user-bubble .prose a { @apply text-white; }
   .user-bubble .prose li::marker { @apply text-white; }
   .user-bubble .prose :is(code, pre) { background: rgba(2, 10, 26, 0.35); }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { LogOut, X } from 'lucide-react';
+import { GitPullRequest, LogOut, X } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { QuickActionType } from './QuickActionModals';
@@ -24,6 +24,7 @@ interface SidebarProps {
   username: string;
   onSignOut: () => Promise<string | null>;
   onQuickAction: (type: QuickActionType) => void;
+  onContribute: () => void;
 }
 
 const TABS = [
@@ -49,6 +50,7 @@ export function Sidebar({
   username,
   onSignOut,
   onQuickAction,
+  onContribute,
 }: SidebarProps) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]['id']>('model');
   const [showModels, setShowModels] = useState(false);
@@ -184,6 +186,10 @@ export function Sidebar({
           {activeTab === 'tools' && (
             <>
               <div className="flex flex-col gap-2">
+                <button type="button" onClick={onContribute} className="glass-btn w-full justify-start py-3">
+                  <GitPullRequest size={15} aria-hidden="true" />
+                  Contribute to a repository
+                </button>
                 {QUICK_ACTIONS.map((action) => (
                   <button
                     key={action.id}
