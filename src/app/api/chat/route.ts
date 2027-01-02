@@ -45,6 +45,9 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { messages, model, visionModel, useKnowledgeBase, githubUrl, websiteUrl } = body;
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return NextResponse.json({ error: 'At least one message is required' }, { status: 400 });
+    }
     const headerCheckUrl = websiteUrl || inferWebsiteHeaderTarget(messages);
 
     // Validate model - use requested model or default
@@ -74,9 +77,11 @@ export async function POST(request: NextRequest) {
         githubContext += result.notes.join('\n');
         githubContext += '\n\nFiles:\n' + result.files.join('\n');
         context += capText(githubContext, 18000);
-        toolResults.push(`Reviewed ${result.files.length} files from ${result.owner}/${result.repository}`);
+        toolResults.push(`Reviewed ${result.files.length} ${result.files.length === 1 ? 'file' : 'files'} from ${result.owner}/${result.repository}`);
       } catch (error) {
-        toolResults.push(`GitHub review failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        const reason = error instanceof Error ? error.message : 'Unknown error';
+        context += `\n\n--- GITHUB REPOSITORY ---\nThe repository could not be read: ${reason}. Tell the user; do not invent findings.`;
+        toolResults.push(`GitHub review failed: ${reason}`);
       }
     }
 
@@ -95,21 +100,29 @@ export async function POST(request: NextRequest) {
           if (result.redirectNote) websiteContext += result.redirectNote;
         }
         context += capText(websiteContext, 4000);
-        toolResults.push(`Checked security headers for ${result.safeDisplayUrl}`);
+        toolResults.push(
+          result.error
+            ? `Website check failed: ${result.error}`
+            : `Checked security headers for ${result.safeDisplayUrl}`
+        );
       } catch (error) {
         toolResults.push(`Website check failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
       }
     }
 
-    // Determine if any user message has images
-    let hasImages = false;
+    // Only the newest message keeps its images (see budgetMessages), so only it
+    // decides whether a vision model is needed.
+    const hasImages = (messages[messages.length - 1].images?.length ?? 0) > 0;
     const formattedMessages: any[] = [
       { role: 'system', content: SYSTEM_PROMPT + capText(context, 24000) },
     ];
 
     for (const m of messages) {
+      // Attached files travel separately so their text can't trigger a header check.
+      const files = (Array.isArray(m.files) ? m.files : []).filter(
+        (f: any) => typeof f?.name === 'string' && typeof f?.text === 'string'
+      );
       if (m.images && m.images.length > 0) {
-        hasImages = true;
         const contentParts: any[] = [{ type: 'text', text: m.content || 'Attached images:' }];
         for (const img of m.images) {
           contentParts.push({
@@ -119,9 +132,9 @@ export async function POST(request: NextRequest) {
             },
           });
         }
-        formattedMessages.push({ role: m.role, content: contentParts });
+        formattedMessages.push({ role: m.role, content: contentParts, files });
       } else {
-        formattedMessages.push({ role: m.role, content: m.content });
+        formattedMessages.push({ role: m.role, content: m.content, files });
       }
     }
 

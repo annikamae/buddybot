@@ -72,7 +72,9 @@ async function resolveToPublicIps(hostname: string): Promise<string[]> {
       throw new Error('Private IP addresses are not allowed.');
     }
 
-    const addresses = await dns.resolve4(hostname);
+    // lookup() uses the system resolver; resolve4() needs a DNS server Node can
+    // reach directly, which fails on some machines and networks.
+    const addresses = (await dns.lookup(hostname, { all: true, family: 4 })).map((a) => a.address);
     // Filter to only global (public) IPs
     const publicIps = addresses.filter((ip) => isGlobalIp(ip));
     if (publicIps.length === 0) {
@@ -80,18 +82,18 @@ async function resolveToPublicIps(hostname: string): Promise<string[]> {
     }
     return publicIps;
   } catch (e: any) {
-    if (e.message.includes('Public IP addresses') || e.message.includes('Private IP addresses')) {
+    if (/(public|private) ip addresses/i.test(e.message)) {
       throw e;
     }
     throw new Error(`The host could not be resolved: ${hostname}`);
   }
 }
 
-function isGlobalIp(ip: string): boolean {
+export function isGlobalIp(ip: string): boolean {
   const parts = ip.split('.').map(Number);
   if (parts.length !== 4) return false;
 
-  const [a, b, c, d] = parts;
+  const [a, b, c] = parts;
 
   // Private ranges: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
   if (a === 10) return false;
@@ -104,9 +106,14 @@ function isGlobalIp(ip: string): boolean {
   // Link-local: 169.254.0.0/16
   if (a === 169 && b === 254) return false;
 
-  // Reserved: 0.0.0.0/8, 240.0.0.0/4
+  // Carrier-grade NAT 100.64.0.0/10, IETF 192.0.0.0/24, benchmarking 198.18.0.0/15
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 192 && b === 0 && c === 0) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+
+  // Reserved: 0.0.0.0/8, multicast 224.0.0.0/4, 240.0.0.0/4
   if (a === 0) return false;
-  if (a >= 240) return false;
+  if (a >= 224) return false;
 
   return true;
 }
@@ -264,6 +271,9 @@ async function makeHeadRequest(
         socket.destroy();
         reject(error);
       });
+
+      // Without this, a server that hangs up before sending headers never settles the promise.
+      socket.on('close', () => reject(new Error('The server closed the connection without sending headers')));
 
       socket.on('timeout', () => {
         socket.destroy();

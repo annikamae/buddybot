@@ -5,6 +5,14 @@
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string | ContentPart[];
+  // Attached text files. budgetMessages() folds them into `content`, so
+  // providers never see this field.
+  files?: AttachedFile[];
+}
+
+export interface AttachedFile {
+  name: string;
+  text: string;
 }
 
 export interface ContentPart {

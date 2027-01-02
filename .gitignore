@@ -41,3 +41,7 @@ node_modules
 
 # Next.js build output
 .next/
+
+# TypeScript build cache
+*.tsbuildinfo
+next-env.d.ts

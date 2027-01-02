@@ -1,7 +1,7 @@
 // Provider fallback router. Kept free of 'server-only' so it can be unit tested.
 import { ChatProvider, ChatMessage, ChatCompletionChunk, ModelInfo } from './types';
 import { rankChatModels, isChatEligible } from '@/lib/model-policy';
-import { budgetMessages, isLengthError } from '@/lib/context-budget';
+import { budgetMessages, isLengthError, shortenedFiles } from '@/lib/context-budget';
 
 export interface StreamOptions {
   temperature?: number;
@@ -87,6 +87,10 @@ export async function* streamWithProviders(
         const attemptNotices = [...notices];
         if (candidate.id !== requestedModel) {
           attemptNotices.push(`Fell back to ${provider.name}/${candidate.id} (requested "${requestedModel}").`);
+        }
+        const shortened = shortenedFiles(messages, payload);
+        if (shortened.length > 0) {
+          attemptNotices.push(`Only part of these files fit: ${shortened.join(', ')}. Attach fewer at a time for a full review.`);
         }
         if (sentAggressive) attemptNotices.push('Context was trimmed automatically to fit the model limit.');
 

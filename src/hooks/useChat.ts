@@ -1,22 +1,53 @@
-﻿'use client';
+'use client';
 
-import { useState, useCallback, useRef } from 'react';
-import { Message, ImageData } from '@/types';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { Message, ImageData, TextAttachment } from '@/types';
+import { HISTORY_STORAGE_KEY, loadHistory, mergeHistory, parseHistory, saveHistory } from '@/lib/chat-history';
 
 interface UseChatOptions {
   onError?: (error: string) => void;
 }
 
-function describeMeta(meta?: { provider: string; model: string; notices: string[] }): string {
+interface StreamEvent {
+  content?: string;
+  error?: string;
+  done?: boolean;
+  toolResults?: string[];
+  meta?: { provider: string; model: string; notices: string[] };
+}
+
+function describeMeta(meta: StreamEvent['meta']): string {
   if (!meta) return '';
   return [`via ${meta.provider}/${meta.model}`, ...meta.notices].join(' · ');
 }
 
+// Joins the `data:` lines of one server-sent event and parses them.
+function parseEvent(rawEvent: string): StreamEvent | null {
+  const data = rawEvent
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trimStart())
+    .join('\n');
+  if (!data) return null;
+  try {
+    return JSON.parse(data);
+  } catch (e) {
+    console.error('Error parsing SSE chunk:', e);
+    return null;
+  }
+}
+
 export function useChat(options: UseChatOptions = {}) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Safe to read storage here: nothing that shows messages renders until sign-in
+  // is confirmed, so the server and first client render still match.
+  const [messages, setMessages] = useState<Message[]>(loadHistory);
   const [isLoading, setIsLoading] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!isLoading) saveHistory(messages);
+  }, [messages, isLoading]);
 
   const sendMessage = useCallback(
     async (
@@ -26,15 +57,17 @@ export function useChat(options: UseChatOptions = {}) {
       visionModel: string,
       useKnowledgeBase: boolean,
       githubUrl: string,
-      websiteUrl: string
+      websiteUrl: string,
+      files: TextAttachment[] = []
     ) => {
-      if (isLoading) return;
+      if (abortControllerRef.current) return; // one request at a time
 
       const userMessage: Message = {
         id: crypto.randomUUID(),
         role: 'user',
         content,
         images,
+        files,
         timestamp: Date.now(),
       };
 
@@ -45,22 +78,28 @@ export function useChat(options: UseChatOptions = {}) {
         content: '',
         timestamp: Date.now(),
       };
+      const updateAssistant = (patch: Partial<Message>) =>
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...patch } : m)));
 
       setMessages((prev) => [...prev, userMessage, assistantPlaceholder]);
       setIsLoading(true);
       setIsThinking(true);
 
-      abortControllerRef.current = new AbortController();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       try {
         const response = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messages: [...messages.filter((m) => !m.isError && m.content.trim()), userMessage].map(m => ({
+            // The server only uses the newest message's images; re-sending older
+            // ones would push long chats past the request size limit.
+            messages: [...messages.filter((m) => !m.isError && m.content.trim()), userMessage].map((m) => ({
               role: m.role,
               content: m.content,
-              images: m.images
+              images: m === userMessage ? m.images : undefined,
+              files: m.files,
             })),
             model,
             visionModel,
@@ -69,12 +108,16 @@ export function useChat(options: UseChatOptions = {}) {
             websiteUrl,
           }),
           credentials: 'include',
-          signal: abortControllerRef.current.signal,
+          signal: controller.signal,
         });
 
         if (!response.ok) {
           const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-          throw new Error(err.error || `HTTP error! status: ${response.status}`);
+          throw new Error(
+            response.status === 401
+              ? 'Your session has expired. Reload the page and sign in again.'
+              : err.error || `HTTP error! status: ${response.status}`
+          );
         }
 
         const reader = response.body?.getReader();
@@ -84,162 +127,88 @@ export function useChat(options: UseChatOptions = {}) {
         let assistantContent = '';
         let buffer = '';
 
-        // Parse SSE events robustly: split on double-newline boundaries,
-        // then handle each complete event (multiple `data:` lines, `event:`, `id:`, etc.).
+        const handleEvent = (rawEvent: string) => {
+          const data = parseEvent(rawEvent);
+          if (!data) return;
+
+          if (data.error) {
+            setIsThinking(false);
+            options.onError?.(data.error);
+            assistantContent = assistantContent
+              ? `${assistantContent}\n\nError: ${data.error}`
+              : `Error: ${data.error}`;
+            updateAssistant({ content: assistantContent, isError: true });
+          }
+
+          if (data.content) {
+            setIsThinking(false);
+            assistantContent += data.content;
+            updateAssistant({ content: assistantContent });
+          }
+
+          if (data.done) {
+            const display = [...(data.toolResults ?? []), describeMeta(data.meta)].filter(Boolean).join(' · ');
+            if (display) updateAssistant({ display });
+          }
+        };
+
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
-
-          // Split into complete SSE events separated by blank lines
           const events = buffer.split(/\n\n+/);
           buffer = events.pop() || '';
-
-          for (const rawEvent of events) {
-            const lines = rawEvent.split('\n').filter((l) => l.trim());
-            let dataStr = '';
-            let eventType = '';
-
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                dataStr += (dataStr ? '\n' : '') + line.slice(6);
-              } else if (line.startsWith('event: ')) {
-                eventType = line.slice(7);
-              } else if (line === 'data:') {
-                dataStr += (dataStr ? '\n' : '') + '';
-              }
-            }
-
-            if (!dataStr) continue;
-
-            try {
-              const data = JSON.parse(dataStr);
-
-              if (data.error) {
-                setIsThinking(false);
-                options.onError?.(data.error);
-                assistantContent = assistantContent
-                  ? `${assistantContent}\n\nError: ${data.error}`
-                  : `Error: ${data.error}`;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, content: assistantContent, isError: true }
-                      : m
-                  )
-                );
-              }
-
-              if (data.content) {
-                setIsThinking(false);
-                assistantContent += data.content;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, content: assistantContent }
-                      : m
-                  )
-                );
-              }
-
-              if (data.done) {
-                const notice = describeMeta(data.meta);
-                const display = [...(data.toolResults ?? []), notice].filter(Boolean).join(' · ');
-                if (display) setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, display } : m)));
-              }
-            } catch (e) {
-              console.error('Error parsing SSE chunk:', e);
-            }
-          }
+          events.forEach(handleEvent);
         }
+        handleEvent(buffer);
 
-        // Process any remaining data in buffer
-        if (buffer.trim()) {
-          const lines = buffer.split('\n').filter((l) => l.trim());
-          let dataStr = '';
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              dataStr += (dataStr ? '\n' : '') + line.slice(6);
-            } else if (line === 'data:') {
-              dataStr += (dataStr ? '\n' : '') + '';
-            }
-          }
-          if (dataStr) {
-            try {
-              const data = JSON.parse(dataStr);
-              if (data.error) {
-                setIsThinking(false);
-                options.onError?.(data.error);
-                assistantContent = assistantContent
-                  ? `${assistantContent}\n\nError: ${data.error}`
-                  : `Error: ${data.error}`;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, content: assistantContent, isError: true }
-                      : m
-                  )
-                );
-              }
-              if (data.content) {
-                setIsThinking(false);
-                assistantContent += data.content;
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, content: assistantContent }
-                      : m
-                  )
-                );
-              }
-              if (data.done) {
-                const notice = describeMeta(data.meta);
-                const display = [...(data.toolResults ?? []), notice].filter(Boolean).join(' · ');
-                if (display) setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, display } : m)));
-              }
-            } catch (e) {
-              console.error('Error parsing SSE chunk:', e);
-            }
-          }
+        if (!assistantContent) {
+          updateAssistant({ content: 'Error: The model returned an empty response. Try again or pick another model.', isError: true });
         }
       } catch (error) {
-        if (error instanceof Error && error.name !== 'AbortError') {
-          options.onError?.(error.message);
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId
-                ? { ...m, content: `Error: ${error.message}`, isError: true }
-                : m
-            )
-          );
-        } else if (error instanceof Error && error.name === 'AbortError') {
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            if (last && last.id === assistantId && !last.content) {
-              return prev.slice(0, -1);
-            }
-            return prev;
-          });
+        if (error instanceof Error && error.name === 'AbortError') {
+          // Stopped before anything arrived: drop the empty placeholder.
+          setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content));
+        } else {
+          const message = error instanceof Error ? error.message : 'Unknown error';
+          options.onError?.(message);
+          updateAssistant({ content: `Error: ${message}`, isError: true });
         }
       } finally {
-        setIsLoading(false);
-        setIsThinking(false);
-        abortControllerRef.current = null;
+        // A newer request may already own the loading state.
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+          setIsLoading(false);
+          setIsThinking(false);
+        }
       }
     },
-    [messages, isLoading, options]
+    [messages, options]
   );
 
   const stopGeneration = useCallback(() => {
     abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     setIsLoading(false);
     setIsThinking(false);
   }, []);
 
   const clearMessages = useCallback(() => {
+    stopGeneration();
     setMessages([]);
-  }, []);
+  }, [stopGeneration]);
+
+  // Keep other open tabs in step so they don't overwrite each other's messages.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== HISTORY_STORAGE_KEY) return;
+      if (e.newValue === null) clearMessages(); // New chat or sign-out elsewhere
+      else setMessages((prev) => mergeHistory(prev, parseHistory(e.newValue)));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [clearMessages]);
 
   return {
     messages,
@@ -248,9 +217,5 @@ export function useChat(options: UseChatOptions = {}) {
     sendMessage,
     stopGeneration,
     clearMessages,
-    setMessages,
   };
 }
-
-
-

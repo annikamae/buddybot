@@ -1,9 +1,13 @@
-import { ImageData } from '@/types';
+import { ImageData, TextAttachment } from '@/types';
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
 const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20MB
 const MAX_TEXT_CHARS = 12000;
-const MAX_IMAGES = 3;
+export const MAX_IMAGES = 3;
+const MAX_IMAGE_PIXELS = 4_000_000;
+const MAX_IMAGE_SIDE = 8000;
+// Three images at this size stay under Groq's 4MB and Vercel's 4.5MB request limits.
+const MAX_ENCODED_IMAGE_CHARS = 1_200_000;
 
 const TEXT_MIME_TYPES = [
   'text/',
@@ -21,7 +25,7 @@ const CODE_EXTENSIONS = [
   '.m', '.pl', '.sh', '.bash', '.zsh', '.fish', '.ps1', '.bat', '.cmd',
   '.sql', '.html', '.htm', '.css', '.scss', '.sass', '.less', '.vue',
   '.svelte', '.json', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf',
-  '.md', '.mdx', '.txt', '.rst', '.tex', '.dockerfile', '.gitignore',
+  '.md', '.mdx', '.txt', '.rst', '.tex', '.dockerfile', '.gitignore', '.svg', '.xml', '.csv', '.log',
 ];
 
 function isTextFile(file: File): boolean {
@@ -43,44 +47,56 @@ async function fileToBase64(file: File): Promise<string> {
   });
 }
 
-async function resizeImage(base64: string, maxDimension = 1024): Promise<string> {
+// Limits total pixels rather than the longest side, so tall full-page
+// screenshots keep a readable width.
+export function fitImage(width: number, height: number): { width: number; height: number } {
+  const scale = Math.min(1, Math.sqrt(MAX_IMAGE_PIXELS / (width * height)), MAX_IMAGE_SIDE / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+async function resizeImage(base64: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      let { width, height } = img;
-      if (width > maxDimension || height > maxDimension) {
-        if (width > height) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        } else {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
-      }
-      canvas.width = width;
-      canvas.height = height;
+      let { width, height } = fitImage(img.width, img.height);
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         reject(new Error('Could not get canvas context'));
         return;
       }
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL('image/jpeg', 0.85));
+      // Shrink only as far as needed for all attached images to fit in one request.
+      for (;;) {
+        canvas.width = width;
+        canvas.height = height;
+        // JPEG has no transparency; without this, see-through areas turn black.
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        for (const quality of [0.85, 0.7]) {
+          const encoded = canvas.toDataURL('image/jpeg', quality);
+          if (encoded.length <= MAX_ENCODED_IMAGE_CHARS) {
+            resolve(encoded);
+            return;
+          }
+        }
+        width = Math.max(1, Math.round(width * 0.8));
+        height = Math.max(1, Math.round(height * 0.8));
+      }
     };
     img.onerror = reject;
     img.src = base64;
   });
 }
 
-export async function processUploads(files: File[]): Promise<{
-  textContent: string;
+export async function processUploads(files: File[], imageSlots = MAX_IMAGES): Promise<{
+  files: TextAttachment[];
   images: ImageData[];
   errors: string[];
 }> {
   const errors: string[] = [];
   let totalSize = 0;
-  const textParts: string[] = [];
+  const textFiles: TextAttachment[] = [];
   const images: ImageData[] = [];
 
   for (const file of files) {
@@ -94,7 +110,11 @@ export async function processUploads(files: File[]): Promise<{
     }
     totalSize += file.size;
 
-    if (isImageFile(file) && images.length < MAX_IMAGES) {
+    if (isImageFile(file)) {
+      if (images.length >= imageSlots) {
+        errors.push(`${file.name}: Only ${MAX_IMAGES} images can be attached`);
+        continue;
+      }
       try {
         const base64 = await fileToBase64(file);
         const resized = await resizeImage(base64);
@@ -110,7 +130,10 @@ export async function processUploads(files: File[]): Promise<{
       try {
         const text = await file.text();
         const truncated = text.slice(0, MAX_TEXT_CHARS);
-        textParts.push(`\n--- ${file.name} ---\n${truncated}`);
+        textFiles.push({ name: file.name, text: truncated });
+        if (text.length > MAX_TEXT_CHARS) {
+          errors.push(`${file.name}: Only the first ${MAX_TEXT_CHARS.toLocaleString('en-US')} characters will be sent`);
+        }
       } catch {
         errors.push(`${file.name}: Failed to read text file`);
       }
@@ -120,7 +143,7 @@ export async function processUploads(files: File[]): Promise<{
   }
 
   return {
-    textContent: textParts.join('\n'),
+    files: textFiles,
     images,
     errors,
   };

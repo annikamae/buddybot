@@ -48,8 +48,19 @@ function loadKnowledgeBase(): KnowledgeChunk[] {
   return chunks;
 }
 
+// Words that appear in every document; matching on them buries the real topic.
+const STOP_WORDS = new Set(
+  ('the and for are was were you your how what when where why who which can could should would will ' +
+    'this that these those with from have has had not but about into does did tell give make please ' +
+    'hello hey thanks thank use using any all some there their them they our out its it\'s').split(' ')
+);
+
 function scoreChunk(chunk: KnowledgeChunk, query: string): number {
-  const queryTerms = query.toLowerCase().split(/\s+/).filter((t) => t.length > 2);
+  const queryTerms = query
+    .toLowerCase()
+    .split(/[^a-z0-9_.+#'-]+/)
+    .map((t) => t.replace(/^[.'-]+|[.'-]+$/g, ''))
+    .filter((t) => t.length > 2 && !STOP_WORDS.has(t));
   const contentLower = chunk.content.toLowerCase();
   let score = 0;
 
