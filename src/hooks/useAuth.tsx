@@ -10,7 +10,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   login: (username: string, password: string) => Promise<string | null>;
-  logout: () => Promise<void>;
+  logout: () => Promise<string | null>;
   loading: boolean;
 }
 
@@ -40,18 +40,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logout = async () => {
+  // Resolves to null on success. On failure the sign-in cookie is still valid,
+  // so the user stays signed in and gets the reason.
+  const logout = async (): Promise<string | null> => {
     try {
-      await fetch('/api/auth', {
+      const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'logout' }),
         credentials: 'include',
       });
+      if (!res.ok) return 'Sign-out failed, so you are still signed in. Try again.';
     } catch {
-      // Ignore errors
+      return 'Could not reach the server, so you are still signed in. Check your connection and try again.';
     }
     setUser(null);
+    return null;
   };
 
   useEffect(() => {

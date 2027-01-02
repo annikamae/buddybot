@@ -2,10 +2,10 @@
 
 import { useMemo } from 'react';
 import { format } from 'date-fns';
-import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { FileText } from 'lucide-react';
 import { Message } from '@/types';
+import { SANITIZE_OPTIONS, markdownToHtml } from '@/lib/markdown';
 import { Avatar } from './Avatar';
 
 if (typeof window !== 'undefined') {
@@ -15,14 +15,16 @@ if (typeof window !== 'undefined') {
       node.setAttribute('target', '_blank');
       node.setAttribute('rel', 'noopener noreferrer');
     }
+    // Markdown only uses inputs for task-list checkboxes.
+    if (node.tagName === 'INPUT') {
+      node.setAttribute('type', 'checkbox');
+      node.setAttribute('disabled', '');
+    }
   });
 }
 
 function renderMarkdown(content: string): string {
-  const html = marked.parse(content, { gfm: true, breaks: true, async: false }) as string;
-  // Replies can quote untrusted repositories. A remote image in one would leak
-  // chat data through its URL, so images and styling are stripped.
-  return DOMPurify.sanitize(html, { FORBID_TAGS: ['img', 'style', 'form'], FORBID_ATTR: ['style'] });
+  return DOMPurify.sanitize(markdownToHtml(content), SANITIZE_OPTIONS);
 }
 
 export function MessageBubble({ message }: { message: Message }) {

@@ -22,7 +22,7 @@ interface SidebarProps {
   visionModel: string;
   setVisionModel: Dispatch<SetStateAction<string>>;
   username: string;
-  onSignOut: () => void;
+  onSignOut: () => Promise<string | null>;
   onQuickAction: (type: QuickActionType) => void;
 }
 
@@ -54,6 +54,17 @@ export function Sidebar({
   const [showModels, setShowModels] = useState(false);
   const [models, setModels] = useState<AvailableModel[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+
+  const [signOutError, setSignOutError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    setSignOutError('');
+    const failure = await onSignOut();
+    setSigningOut(false);
+    if (failure) setSignOutError(failure);
+  };
 
   useEffect(() => {
     const fetchModels = async () => {
@@ -196,10 +207,11 @@ export function Sidebar({
                 <p className="font-medium">{username}</p>
                 <p className="text-xs text-muted-foreground">BuddyBot v2.0 · Security pilot</p>
               </div>
-              <button type="button" onClick={onSignOut} className="glass-btn w-full">
+              <button type="button" onClick={handleSignOut} disabled={signingOut} className="glass-btn w-full">
                 <LogOut size={15} aria-hidden="true" />
-                Sign out
+                {signingOut ? 'Signing out…' : 'Sign out'}
               </button>
+              {signOutError && <p role="alert" className="text-sm text-destructive">{signOutError}</p>}
               <p className="text-xs text-muted-foreground">
                 Your conversation is saved in this browser only. Signing out clears it.
               </p>

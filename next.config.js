@@ -5,6 +5,20 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/**/*': ['./knowledge_base/**/*'],
   },
+  // Second line of defence: a reply can never make the browser load remote media.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "img-src 'self' data: blob:; media-src 'none'; object-src 'none'; base-uri 'self'",
+          },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

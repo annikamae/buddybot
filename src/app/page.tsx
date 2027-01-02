@@ -155,10 +155,12 @@ function ChatInterface() {
         visionModel={visionModel}
         setVisionModel={setVisionModel}
         username={user.username}
-        onSignOut={() => {
+        onSignOut={async () => {
+          const failure = await logout();
+          if (failure) return failure;
           clearMessages();
           setSidebarOpen(false);
-          logout();
+          return null;
         }}
         onQuickAction={(type) => {
           setSidebarOpen(false);

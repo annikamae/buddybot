@@ -119,11 +119,11 @@ export async function POST(request: NextRequest) {
 
     for (const m of messages) {
       // Attached files travel separately so their text can't trigger a header check.
-      const text = [m.content, ...(Array.isArray(m.files) ? m.files : []).map(
-        (f: { name: string; text: string }) => `--- Attached file: ${f.name} ---\n${f.text}`
-      )].filter(Boolean).join('\n\n');
+      const files = (Array.isArray(m.files) ? m.files : []).filter(
+        (f: any) => typeof f?.name === 'string' && typeof f?.text === 'string'
+      );
       if (m.images && m.images.length > 0) {
-        const contentParts: any[] = [{ type: 'text', text: text || 'Attached images:' }];
+        const contentParts: any[] = [{ type: 'text', text: m.content || 'Attached images:' }];
         for (const img of m.images) {
           contentParts.push({
             type: 'image_url',
@@ -132,9 +132,9 @@ export async function POST(request: NextRequest) {
             },
           });
         }
-        formattedMessages.push({ role: m.role, content: contentParts });
+        formattedMessages.push({ role: m.role, content: contentParts, files });
       } else {
-        formattedMessages.push({ role: m.role, content: text });
+        formattedMessages.push({ role: m.role, content: m.content, files });
       }
     }
 

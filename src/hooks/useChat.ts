@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Message, ImageData, TextAttachment } from '@/types';
-import { loadHistory, saveHistory } from '@/lib/chat-history';
+import { HISTORY_STORAGE_KEY, loadHistory, mergeHistory, parseHistory, saveHistory } from '@/lib/chat-history';
 
 interface UseChatOptions {
   onError?: (error: string) => void;
@@ -93,10 +93,12 @@ export function useChat(options: UseChatOptions = {}) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            // The server only uses the newest message's images; re-sending older
+            // ones would push long chats past the request size limit.
             messages: [...messages.filter((m) => !m.isError && m.content.trim()), userMessage].map((m) => ({
               role: m.role,
               content: m.content,
-              images: m.images,
+              images: m === userMessage ? m.images : undefined,
               files: m.files,
             })),
             model,
@@ -196,6 +198,17 @@ export function useChat(options: UseChatOptions = {}) {
     stopGeneration();
     setMessages([]);
   }, [stopGeneration]);
+
+  // Keep other open tabs in step so they don't overwrite each other's messages.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== HISTORY_STORAGE_KEY) return;
+      if (e.newValue === null) clearMessages(); // New chat or sign-out elsewhere
+      else setMessages((prev) => mergeHistory(prev, parseHistory(e.newValue)));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [clearMessages]);
 
   return {
     messages,

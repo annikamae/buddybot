@@ -40,6 +40,15 @@ export function loadHistory(): Message[] {
   }
 }
 
+// Adds messages saved by another tab. Returns `current` itself when there is
+// nothing new, so tabs can't keep triggering each other.
+export function mergeHistory(current: Message[], saved: Message[]): Message[] {
+  const known = new Set(current.map((m) => m.id));
+  const added = saved.filter((m) => !known.has(m.id));
+  if (added.length === 0) return current;
+  return [...current, ...added].sort((a, b) => a.timestamp - b.timestamp);
+}
+
 export function saveHistory(messages: Message[]): void {
   try {
     if (messages.length === 0) localStorage.removeItem(HISTORY_STORAGE_KEY);

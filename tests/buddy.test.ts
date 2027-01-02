@@ -1,11 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { FreeLLMProvider } from '@/lib/providers/freellm-provider';
 import { migrateStoredSelection, sanitizeModelId, rankChatModels, DEFAULT_CHAT_MODEL } from '@/lib/model-policy';
-import { budgetMessages, isLengthError } from '@/lib/context-budget';
+import { budgetMessages, fairShares, isLengthError, shortenedFiles } from '@/lib/context-budget';
 import { selectRepoFiles, parseGitHubUrl, fetchGitHubRepository, MAX_TOTAL_CHARS } from '@/lib/github';
+import DOMPurify from 'isomorphic-dompurify';
+import { SANITIZE_OPTIONS, markdownToHtml } from '@/lib/markdown';
+import { fitImage } from '@/lib/attachments';
 import { isGlobalIp } from '@/lib/url-validator';
 import { searchKnowledgeBase } from '@/lib/rag';
-import { parseHistory, serializeHistory } from '@/lib/chat-history';
+import { mergeHistory, parseHistory, serializeHistory } from '@/lib/chat-history';
 import { streamWithProviders, orderProviders } from '@/lib/providers/router';
 import { ChatProvider, ChatMessage, ChatCompletionChunk, ModelInfo } from '@/lib/providers/types';
 
@@ -236,5 +239,138 @@ describe('FreeLLM model discovery', () => {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('reply sanitizing', () => {
+  const render = (md: string) => DOMPurify.sanitize(markdownToHtml(md), SANITIZE_OPTIONS);
+
+  it('drops everything that could load a remote file', () => {
+    for (const html of [
+      '![x](https://e.test/a)',
+      '<video src="https://e.test/v" poster="https://e.test/p" autoplay></video>',
+      '<audio src="https://e.test/a"></audio>',
+      '<table background="https://e.test/b"><tr><td background="https://e.test/b">x</td></tr></table>',
+      '<svg><image href="https://e.test/i"/></svg>',
+      '<input type="image" src="https://e.test/n">',
+      '<p style="background:url(https://e.test/s)">x</p>',
+      '<iframe src="https://e.test/f"></iframe><link rel="stylesheet" href="https://e.test/c">',
+    ]) {
+      expect(render(html), html).not.toContain('e.test');
+    }
+  });
+
+  it('keeps normal Markdown', () => {
+    const html = render('# T\n\n[l](https://a.test) **b** `c`\n\n- [x] done\n\n|a|\n|:-:|\n|1|\n\n```js\nx\n```');
+    for (const part of ['<h1>', 'href="https://a.test"', '<strong>', '<code>', 'type="checkbox"', '<td align="center">', '<pre>']) {
+      expect(html).toContain(part);
+    }
+  });
+});
+
+describe('several attached files', () => {
+  const files = ['A', 'B', 'C'].map((n) => ({ name: `${n}.ts`, text: n.repeat(12000) }));
+
+  it('gives every file a share, stays in budget and names the shortened ones', () => {
+    for (const level of ['normal', 'aggressive'] as const) {
+      const input = [
+        { role: 'system', content: 's'.repeat(5700) },
+        { role: 'user', content: 'review', files: [...files, { name: 'small.ts', text: 'tiny file' }] },
+      ];
+      const out = budgetMessages(input, level);
+      const text = out[1].content as string;
+      const counts = ['A', 'B', 'C'].map((n) => text.split(n).length);
+      expect(Math.min(...counts)).toBeGreaterThan(level === 'normal' ? 3000 : 250);
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThan(10);
+      expect(text).toContain('tiny file');
+      expect(text.length + (out[0].content as string).length).toBeLessThan(level === 'normal' ? 18100 : 4300);
+      expect(out[1]).not.toHaveProperty('files');
+      expect(shortenedFiles(input, out)).toEqual(['A.ts', 'B.ts', 'C.ts']);
+    }
+  });
+
+  it('keeps images next to the files', () => {
+    const image = { type: 'image_url', image_url: { url: 'data:x' } };
+    const [m] = budgetMessages([{ role: 'user', content: [{ type: 'text', text: 'hi' }, image], files: [{ name: 'a', text: 'body' }] }]);
+    expect(m.content).toEqual([{ type: 'text', text: 'hi\n\n--- Attached file: a ---\nbody' }, image]);
+  });
+
+  it('shares space fairly', () => {
+    expect(fairShares([10, 1000, 1000], 210)).toEqual([10, 100, 100]);
+    expect(fairShares([5, 5], 100)).toEqual([5, 5]);
+    expect(fairShares([5, 5], -1)).toEqual([0, 0]);
+  });
+});
+
+describe('image sizing', () => {
+  it('keeps tall screenshots readable and leaves small images alone', () => {
+    expect(fitImage(800, 600)).toEqual({ width: 800, height: 600 });
+    expect(fitImage(1280, 6000).width).toBeGreaterThan(900);
+    const huge = fitImage(10, 100000);
+    expect(huge.height).toBeLessThanOrEqual(8000);
+    expect(huge.width).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('github edge cases', () => {
+  const stub = (tree: unknown[], body: string, branch: string) => {
+    const raw: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.startsWith('https://api.github.com')) {
+        return url.includes(`/trees/${encodeURIComponent(branch)}?`) ? Response.json({ tree }) : new Response('', { status: 404 });
+      }
+      raw.push(url);
+      return new Response(body);
+    });
+    return raw;
+  };
+
+  it('finds branches with slashes, with or without a folder', async () => {
+    try {
+      stub([{ type: 'blob', path: 'src/a.ts' }, { type: 'blob', path: 'b.ts' }], 'x', 'chore/next-16');
+      const whole = await fetchGitHubRepository('https://github.com/o/r/tree/chore/next-16');
+      expect([whole.branch, whole.files.length]).toEqual(['chore/next-16', 2]);
+      expect((await fetchGitHubRepository('https://github.com/o/r/tree/chore/next-16/src')).files).toHaveLength(1);
+      await expect(fetchGitHubRepository('https://github.com/o/r/tree/nope/a/b/c/d/e')).rejects.toThrow(/not found/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('skips huge files without downloading them', async () => {
+    try {
+      const raw = stub([{ type: 'blob', path: 'big.json', size: 90_000_000 }, { type: 'blob', path: 'a.ts', size: 10 }], 'x', 'HEAD');
+      const result = await fetchGitHubRepository('https://github.com/o/r');
+      expect(raw).toHaveLength(1);
+      expect(result.notes.join()).toContain('Skipped 1 files');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('redacts whole private keys, even without an END line', async () => {
+    try {
+      for (const kind of ['RSA ', '', 'ENCRYPTED ']) {
+        stub([{ type: 'blob', path: 'k.txt' }], `before\n-----BEGIN ${kind}PRIVATE KEY-----\nMIIbody\n-----END ${kind}PRIVATE KEY-----\nafter`, 'HEAD');
+        const text = (await fetchGitHubRepository('https://github.com/o/r')).files.join();
+        expect(text).not.toContain('MIIbody');
+        expect(text).toMatch(/before[\s\S]*after/);
+      }
+      stub([{ type: 'blob', path: 'k.txt' }], '-----BEGIN PGP PRIVATE KEY BLOCK-----\nMIIbody', 'HEAD');
+      expect((await fetchGitHubRepository('https://github.com/o/r')).files.join()).not.toContain('MIIbody');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('two open tabs', () => {
+  const msg = (id: string, timestamp: number) => ({ id, role: 'user' as const, content: id, timestamp });
+
+  it('merges new messages in order and settles when nothing is new', () => {
+    const a = [msg('1', 1), msg('3', 3)];
+    const merged = mergeHistory(a, [msg('2', 2), msg('3', 3)]);
+    expect(merged.map((m) => m.id)).toEqual(['1', '2', '3']);
+    expect(mergeHistory(merged, a)).toBe(merged);
   });
 });

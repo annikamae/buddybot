@@ -9,7 +9,7 @@
 - **Chat**: Your conversation is saved in this browser only. **New chat** or signing out clears it, and images are not kept.
 - **Code Review**: Analyze code or attached files for security issues.
 - **Image Review**: Analyze images using a detected vision model.
-- **Attachments**: Add text or code files and up to 3 images (8MB per file, 20MB in total). The first 12,000 characters of each text file are sent.
+- **Attachments**: Add text or code files and up to 3 images (8MB per file, 20MB in total). Up to 12,000 characters of each text file are sent; when several files don't fit together, each is shortened and the reply says which.
 - **GitHub**: Read-only sample reviews of public repositories, on any branch or folder.
 - **Knowledge Base**: Retrieve relevant excerpts from local `.txt` and `.md` files.
 

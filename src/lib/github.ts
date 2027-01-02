@@ -4,6 +4,10 @@ const GITHUB_API = 'https://api.github.com';
 const GITHUB_RAW = 'https://raw.githubusercontent.com';
 const REQUEST_TIMEOUT_MS = 10000;
 const MAX_FILES = 20;
+// Files are downloaded whole before being cut, so huge ones are skipped.
+const MAX_FILE_BYTES = 500_000;
+// Branch names may contain slashes; this is how many URL segments to try.
+const MAX_BRANCH_SEGMENTS = 4;
 export const MAX_TOTAL_CHARS = 20000;
 export const FILE_CHAR_LIMIT = 2000;
 
@@ -45,7 +49,8 @@ const SECRET_PATTERNS = [
   /(aws[_-]?access[_-]?key|aws[_-]?secret)[\s:=]+[A-Z0-9]{16,}/gi,
   /(ghp|github_pat)_[a-zA-Z0-9]{36,}/gi,
   /(sk|pk)_(live|test)_[a-zA-Z0-9]{24,}/gi,
-  /-----BEGIN (RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/gi,
+  // The whole key, or everything after BEGIN when the END line is missing.
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|$)/gi,
 ];
 
 function redactSecrets(text: string): string {
@@ -104,17 +109,32 @@ export function selectRepoFiles(paths: string[]): string[] {
     .slice(0, MAX_FILES);
 }
 
-export async function fetchGitHubRepository(
-  url: string
-): Promise<GitHubReviewResult> {
-  const { owner, repo, ref, path } = parseGitHubUrl(url);
-
-  // One API call for the file list. File contents come from the raw host, which
-  // does not count against the 60 requests/hour unauthenticated API limit.
-  const treeResponse = await fetchWithTimeout(
+function fetchTree(owner: string, repo: string, ref: string): Promise<Response> {
+  return fetchWithTimeout(
     `${GITHUB_API}/repos/${owner}/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
     { Accept: 'application/vnd.github.v3+json' }
   );
+}
+
+export async function fetchGitHubRepository(
+  url: string
+): Promise<GitHubReviewResult> {
+  const target = parseGitHubUrl(url);
+  const { owner, repo } = target;
+  let { ref, path } = target;
+
+  // One API call for the file list. File contents come from the raw host, which
+  // does not count against the 60 requests/hour unauthenticated API limit.
+  let treeResponse = await fetchTree(owner, repo, ref);
+
+  // A URL doesn't say where the branch ends and the folder begins, so for
+  // tree/feature/login/src try "feature", then "feature/login", and so on.
+  for (let i = 1; treeResponse.status === 404 && path && i < MAX_BRANCH_SEGMENTS; i++) {
+    const [segment, ...rest] = path.split('/');
+    ref = `${ref}/${segment}`;
+    path = rest.join('/');
+    treeResponse = await fetchTree(owner, repo, ref);
+  }
 
   if (!treeResponse.ok) {
     if (treeResponse.status === 404) throw new Error('Repository or branch not found, or not public');
@@ -126,11 +146,11 @@ export async function fetchGitHubRepository(
   }
 
   const treeData = await treeResponse.json();
-  const paths: string[] = treeData.tree
-    .filter((item: any) => item.type === 'blob')
-    .map((item: any) => item.path)
-    .filter((p: string) => !path || p === path || p.startsWith(`${path}/`));
-  const selected = selectRepoFiles(paths);
+  const files: Array<{ path: string; size?: number }> = treeData.tree.filter(
+    (item: any) => item.type === 'blob' && (!path || item.path === path || item.path.startsWith(`${path}/`))
+  );
+  const small = files.filter((f) => (f.size ?? 0) <= MAX_FILE_BYTES);
+  const selected = selectRepoFiles(small.map((f) => f.path));
 
   const contents = await Promise.all(
     selected.map(async (filePath) => {
@@ -144,7 +164,10 @@ export async function fetchGitHubRepository(
     })
   );
 
-  const notes: string[] = [`Sampled ${selected.length} of ${paths.length} files.`];
+  const notes: string[] = [`Sampled ${selected.length} of ${files.length} files.`];
+  if (small.length < files.length) {
+    notes.push(`Skipped ${files.length - small.length} files over ${MAX_FILE_BYTES / 1000}KB.`);
+  }
   const filesContent: string[] = [];
   let totalChars = 0;
 
